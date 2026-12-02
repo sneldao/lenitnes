@@ -40,16 +40,37 @@ declare module 'express-serve-static-core' {
   }
 }
 
+export interface ResolvedResourcePrice extends ResourcePrice {
+  /** Per-resource payee override — the marketplace's seller payee. */
+  payTo?: string;
+}
+
+export type ResourcePriceResolver = (
+  req: Request,
+) => Promise<ResolvedResourcePrice | null> | ResolvedResourcePrice | null;
+
+export type SettlementHook = (input: {
+  req: Request;
+  price: ResolvedResourcePrice;
+  settlement: SettleResponse;
+  requirements: PaymentRequirements;
+}) => Promise<void> | void;
+
+function requirementsConfigFor(price: ResolvedResourcePrice) {
+  const cfg = getX402RequirementsConfig();
+  return price.payTo ? { ...cfg, payTo: price.payTo } : cfg;
+}
+
 /** Build the requirements we verify/settle against, using OUR price. */
 function deriveRequirements(
-  price: ResourcePrice,
+  price: ResolvedResourcePrice,
   payload: PaymentPayload,
 ): PaymentRequirements | null {
   const accepted = payload.accepted as PaymentRequirements | undefined;
   const ref = accepted?.extra?.paymentReference as string | undefined;
   if (!ref) return null;
   // Build from our price, then graft the client's paymentReference.
-  const mine = buildRequirements(price, getX402RequirementsConfig());
+  const mine = buildRequirements(price, requirementsConfigFor(price));
   mine.extra.paymentReference = ref;
   return mine as PaymentRequirements;
 }
@@ -57,12 +78,11 @@ function deriveRequirements(
 /** Send a 402 with the PAYMENT-REQUIRED header + a human-readable body. */
 function sendPaymentRequired(
   res: Response,
-  price: ResourcePrice,
+  price: ResolvedResourcePrice,
   resourceUrl: string,
   error?: string,
 ): void {
-  const cfg = getX402RequirementsConfig();
-  const paymentRequired = buildPaymentRequired(price, cfg, resourceUrl);
+  const paymentRequired = buildPaymentRequired(price, requirementsConfigFor(price), resourceUrl);
   res.setHeader('PAYMENT-REQUIRED', encodePaymentRequiredHeader(paymentRequired));
   res.status(402).json({
     error: 'payment_required',
@@ -76,13 +96,24 @@ function sendPaymentRequired(
 /**
  * Express middleware that gates a route behind an x402 HBAR payment.
  * Returns 402 until a valid PAYMENT-SIGNATURE header settles on Hedera.
+ * The resolver form lets marketplace listings vary price and payee per
+ * request while keeping the facilitator itself generic.
  */
-export function x402Payment(price: ResourcePrice): RequestHandler {
+export function x402DynamicPayment(
+  resolvePrice: ResourcePriceResolver,
+  onSettled?: SettlementHook,
+  options?: { unpaidWhenDisabled?: boolean },
+): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
+    const price = await resolvePrice(req);
+    if (!price) return res.status(404).json({ error: 'not_found' });
+
     if (!isX402MerchantEnabled()) {
-      // Merchant disabled — fall through (unpaid) so the feature is
-      // safely off by default and can't accidentally block traffic.
-      return next();
+      // Static legacy resources keep the original safe-off fallback.
+      // Marketplace intelligence must fail closed instead of giving away
+      // paid content merely because the merchant rail is not configured.
+      if (options?.unpaidWhenDisabled) return next();
+      return res.status(503).json({ error: 'x402_merchant_disabled' });
     }
 
     const resourceUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
@@ -163,6 +194,21 @@ export function x402Payment(price: ResourcePrice): RequestHandler {
       { txId: settleResp.transaction, payer: settleResp.payer, resource: price.resource },
       'x402 payment settled ✓',
     );
+
+    if (onSettled) {
+      try {
+        await onSettled({ req, price, settlement: settleResp, requirements });
+      } catch (err) {
+        // Settlement already succeeded; a market-attribution or event
+        // failure must not convert a paid resource into a second 402.
+        logger.warn({ err }, 'x402 post-settlement hook failed');
+      }
+    }
     next();
   };
+}
+
+/** Static-price convenience wrapper used by the original /paid routes. */
+export function x402Payment(price: ResourcePrice): RequestHandler {
+  return x402DynamicPayment(() => price, undefined, { unpaidWhenDisabled: true });
 }

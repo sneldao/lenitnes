@@ -187,7 +187,10 @@ export class HederaFacilitator {
     requirements: PaymentRequirements,
   ): Promise<SettleResponse> {
     const ref = (requirements.extra?.paymentReference as string) ?? '';
-    const resource = (requirements.extra?.description as string) ?? 'unknown';
+    const resource =
+      (requirements.extra?.resource as string) ??
+      (requirements.extra?.description as string) ??
+      'unknown';
     const client = getHederaClient(this.cfg);
 
     const decoded = decodeSignedTransfer(payload);
