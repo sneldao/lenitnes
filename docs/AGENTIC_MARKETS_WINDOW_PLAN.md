@@ -609,6 +609,10 @@ other features.
 
 ## Operational preparation before the window
 
+Submission logistics, evidence capture slots, account readiness, and the
+copy-ready continuity-eligibility question live in
+[`AGENTIC_MARKETS_SUBMISSION_PREP.md`](AGENTIC_MARKETS_SUBMISSION_PREP.md).
+
 Allowed and useful now:
 
 - keep this plan and the pre-window boundary committed;

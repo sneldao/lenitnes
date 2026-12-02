@@ -1,0 +1,189 @@
+# Agentic Markets — submission and operations prep
+
+> **Timing boundary:** this is pre-window preparation written on Dec 2.
+> It contains no implementation work. Use it for logistics, evidence capture,
+> and submission drafting only. Do not begin feature implementation before
+> **Dec 3, 12:00pm ET**.
+
+## Public boundary status
+
+The following pre-window documentation is committed and pushed:
+
+- `a46e5c5` — in-window implementation plan and hard continuity boundary
+- `15a1e6b` — research-integrity pilot clarification, with unrelated
+  Twist Bioscience notes removed from this repo
+
+The marketplace thin slice through `350ed96` is also public and must remain
+in the **pre-window/continuity-work** bucket.
+
+## Continuity eligibility question
+
+Post this in the ETHGlobal Discord or the relevant sponsor channel before
+building, if it has not already been answered:
+
+> We are entering the continuity track with an existing open-source project.
+> Before the hacking window we publicly disclosed and committed an existing
+> marketplace thin slice: seller/listing registry, dynamic x402 payment terms,
+> HCS market-event anchoring, seller pages, and deployed testnet purchase
+> proof. During the hacking window we plan to build clearly new functionality:
+> HTS access credentials, an autonomous reputation-aware buyer agent, and a
+> Solidity challenge-staking contract with stake/resolve/claim flow. Does this
+> satisfy the continuity-track requirement for substantive new work during the
+> hackathon, and is it compatible with the Hedera continuity prize if the
+> pre-window boundary is documented in the repo and submission?
+
+Do not rely on this draft as confirmation. Record the answer, timestamp,
+channel, and responder here or in the submission notes.
+
+## Operational readiness snapshot — Dec 2
+
+Public mirror-node account check, no secrets involved:
+
+| Account        | Role                                 | Approx. balance | Token association posture            | EVM/contract note                                                          |
+| -------------- | ------------------------------------ | --------------: | ------------------------------------ | -------------------------------------------------------------------------- |
+| `0.0.9137770`  | operator/merchant/resolver candidate |      964.9 HBAR | auto-association enabled             | key-derived EVM alias exists; suitable candidate for deployment/resolution |
+| `0.0.9832906`  | existing x402 payer                  |       18.2 HBAR | `max_automatic_token_associations=0` | long-zero EVM address; needs explicit HTS association                      |
+| `0.0.11699784` | `lenitnes-markets` seller payee      |        1.3 HBAR | `max_automatic_token_associations=0` | long-zero EVM address                                                      |
+| `0.0.11699785` | `lenitnes-research` seller payee     |        1.2 HBAR | `max_automatic_token_associations=0` | long-zero EVM address                                                      |
+
+Confirmed ignored secret-bearing files:
+
+- `apps/api/.x402-payer.json`
+- `apps/api/.x402-market-sellers.json`
+- `apps/api/.market-seed-keys.json`
+- `.env` variants
+
+Useful existing commands:
+
+```bash
+npm run typecheck
+npm run test
+npm run lint
+npm run build
+npm run deploy
+npm run seed:market --workspace=@lenitnes/api
+npm run x402:market-demo --workspace=@lenitnes/api
+```
+
+The deploy script deploys only commits already pushed to `origin/main`.
+For the in-window deployed proof, commit and push first, then deploy.
+
+## Submission draft skeleton
+
+Use this as the starting point; replace bracketed slots only with evidence
+produced during the window.
+
+### One-line pitch
+
+LENITNES is a verifiable market for machine intelligence on Hedera: agents
+discover priced intelligence, pay in HBAR, receive HTS access credentials,
+and economically challenge published claims with auditable settlement and
+reputation evidence.
+
+### What was already built before the hackathon
+
+Before the hackathon window, LENITNES already had a disclosed marketplace
+thin slice: seller/listing registration, discovery, dynamic x402 payment
+terms in HBAR, HCS-anchored marketplace events, public seller pages, and a
+deployed testnet purchase proof. That work is continuity context, not the
+new hackathon contribution.
+
+### What was built during the hackathon
+
+During the hacking window we added:
+
+1. HTS access credentials for paid intelligence listings, including mint,
+   transfer, ownership verification, expiry, and reuse without a second
+   payment. Evidence: `[NFT/tx links]`.
+2. An autonomous reputation-aware buyer that discovers sellers, compares
+   price/reputation/provenance, pays, verifies access, and publishes a
+   machine-readable purchase manifest. Evidence: `[manifest/tx links]`.
+3. A Solidity challenge-staking contract where agents stake HBAR for or
+   against explicit seller claims, with resolver settlement and winner
+   payouts. Evidence: `[contract/create/stake/resolve/claim links]`.
+
+### Why Hedera
+
+Hedera provides the coordination and evidence layer for agent markets:
+HBAR settlement through x402, HCS notarization for market events and buyer
+manifests, HTS native access credentials, and EVM-compatible smart contracts
+for economic challenge staking. The project also builds on prior
+hedera-agent-kit integration experience.
+
+### How it works
+
+`[Insert concise architecture narrative after implementation: discovery →
+selection → x402 settlement → HTS credential → access reuse → challenge
+stake → resolution → public evidence.]`
+
+### Verification links
+
+`[Insert deployed app, API endpoints, HashScan transactions, mirror-node
+NFT reads, contract address/id, manifest, and video timestamps.]`
+
+### Limitations
+
+Trusted resolver for the hackathon; HTS access collections initially use
+operator-controlled keys; generalized adjudication for arbitrary sellers is
+future work; everything is testnet-only.
+
+## Video storyboard — 2 to 4 minutes
+
+Record with the presenter's own voice. Prioritize live evidence over slides.
+
+| Time      | Segment                                                                                 | Required proof                                    |
+| --------- | --------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 0:00–0:20 | Problem: agents need priced intelligence with provenance, not unaccountable API calls   | concise narration                                 |
+| 0:20–0:40 | Boundary: existing continuity marketplace, explicitly disclosed as pre-window           | `/exchange` and one existing x402/HCS proof       |
+| 0:40–1:15 | Autonomous buyer decision: discovery, scoring rationale, budget constraint              | manifest or terminal output with score components |
+| 1:15–1:50 | Payment and HTS credential: x402 settlement, NFT issuance, ownership verification       | HBAR tx, HCS receipt, NFT/mirror links            |
+| 1:50–2:15 | Access reuse: access-gated feed succeeds without a second payment                       | before/after response evidence                    |
+| 2:15–3:00 | Challenge staking: claim terms, stake transaction, resolution, winner claim             | contract link plus create/stake/resolve/claim txs |
+| 3:00–3:30 | Evidence surface: `/exchange` links all artifacts                                       | public UI walkthrough                             |
+| 3:30–4:00 | Limitations and future work: trusted resolver, operator-controlled collections, testnet | concise closing narration                         |
+
+If implementation runs late, preserve the video order but cut the boundary
+segment first, not the in-window proof.
+
+## Evidence capture table
+
+Fill this during the final deployed run. Use deployed infrastructure, not
+localhost, wherever possible.
+
+| Artifact                            | Required link/value | Status  |
+| ----------------------------------- | ------------------- | ------- |
+| Deployed `/exchange`                | `[url]`             | pending |
+| In-window commit range              | `[start..end]`      | pending |
+| HTS collection creation tx          | `[hashscan]`        | pending |
+| Buyer token association tx          | `[hashscan]`        | pending |
+| x402 HBAR settlement tx             | `[hashscan]`        | pending |
+| x402 HCS receipt tx                 | `[hashscan]`        | pending |
+| NFT mint tx                         | `[hashscan]`        | pending |
+| NFT transfer tx                     | `[hashscan]`        | pending |
+| Mirror-node NFT ownership read      | `[mirror url]`      | pending |
+| Access-feed reuse response/evidence | `[url/log]`         | pending |
+| Buyer manifest hash/event           | `[hashscan/url]`    | pending |
+| Challenge contract id/address       | `[hashscan]`        | pending |
+| Challenge market creation tx        | `[hashscan]`        | pending |
+| YES stake tx                        | `[hashscan]`        | pending |
+| NO stake tx                         | `[hashscan]`        | pending |
+| Resolution tx + evidence hash       | `[hashscan]`        | pending |
+| Winner claim/payout tx              | `[hashscan]`        | pending |
+| Final submission link               | `[url]`             | pending |
+
+## Window-opening checklist
+
+At or after **Dec 3, 12:00pm ET**:
+
+1. Record the exact start time in the working notes or first in-window commit.
+2. Install pinned `solc@0.8.30`.
+3. Write and compile the minimal challenge contract.
+4. Deploy a smoke contract on testnet.
+5. Verify direct HAPI payable contract-call semantics before building UI or
+   indexing around it.
+6. Provision the alias-enabled in-window buyer/challenger accounts.
+7. Only then proceed down the implementation plan.
+
+Do not treat a successful smoke contract as permission to slip the descope
+discipline. The substantive proof remains NFT issuance/reuse + autonomous
+buyer decision/manifest + real challenge stake/resolve/claim.
