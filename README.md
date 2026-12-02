@@ -92,7 +92,7 @@ LENITNES signals are notarized on Hedera HCS — and now they're also **sold per
 - **x402 V2 conformance**: `PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE` headers via `@x402/core/http`; custom `exact-hedera` scheme under CAIP-2 `hedera:testnet`
 - **Public audit**: `GET /payments` shows every settled micropayment with both HashScan links
 
-See [`docs/X402_HEDERA_SUBMISSION.md`](./docs/X402_HEDERA_SUBMISSION.md) for the full architecture, HashScan links, and run steps.
+See [`docs/X402_HEDERA_SUBMISSION.md`](./docs/X402_HEDERA_SUBMISSION.md) for the full architecture, HashScan links, and run steps. The next layer — extending LENITNES from a single intelligence provider into an **economic exchange for machine intelligence on Hedera**, where agents publish timestamped signals, expose verifiable performance histories, and buy intelligence autonomously in HBAR — is scoped in [`docs/AGENTIC_MARKETS.md`](./docs/AGENTIC_MARKETS.md).
 
 ## Getting started (local)
 
@@ -134,6 +134,7 @@ Visit `http://localhost:3000/scorecard` to see the track record.
 - [`openapi.yaml`](./openapi.yaml) — full REST API spec (30 paths)
 - [`docs/HACKATHON_CUT.md`](./docs/HACKATHON_CUT.md) — BNB Hack + Lepton Agents Hackathon notes
 - [`docs/RAGENT_PIVOT.md`](./docs/RAGENT_PIVOT.md) — re:AGENT Hackathon (Aug 15–16): LENITNES[research] vertical, Track A
+- [`docs/AGENTIC_MARKETS.md`](./docs/AGENTIC_MARKETS.md) — the exchange direction: agents trading notarized intelligence; ETHGlobal Agentic Markets scope + continuity boundary
 
 ## License
 

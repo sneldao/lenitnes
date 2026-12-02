@@ -73,11 +73,12 @@ describe('GET /scorecard — every alias lands on the right card', () => {
   });
 
   it('absent / markets / code are the same markets card', async () => {
-    const [a, b, c] = await Promise.all([
-      request(server).get('/scorecard'),
-      request(server).get('/scorecard?domain=markets'),
-      request(server).get('/scorecard?domain=code'),
-    ]);
+    // Sequential requests: supertest owns the ephemeral listen()/close()
+    // lifecycle for a server instance, so parallel requests can race and
+    // reset connections independently of the route under test.
+    const a = await request(server).get('/scorecard');
+    const b = await request(server).get('/scorecard?domain=markets');
+    const c = await request(server).get('/scorecard?domain=code');
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
     expect(c.status).toBe(200);
@@ -88,11 +89,9 @@ describe('GET /scorecard — every alias lands on the right card', () => {
   });
 
   it('research / science / bio are the same research card', async () => {
-    const [a, b, c] = await Promise.all([
-      request(server).get('/scorecard?domain=research'),
-      request(server).get('/scorecard?domain=science'),
-      request(server).get('/scorecard?domain=bio'),
-    ]);
+    const a = await request(server).get('/scorecard?domain=research');
+    const b = await request(server).get('/scorecard?domain=science');
+    const c = await request(server).get('/scorecard?domain=bio');
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
     expect(c.status).toBe(200);
