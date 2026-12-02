@@ -51,6 +51,7 @@ export interface ExactHederaPayload {
  */
 export interface ExactHederaExtra {
   paymentReference: string;
+  resource: string;
   description: string;
   mimeType: string;
   outputSchema: Record<string, unknown>;
@@ -78,6 +79,11 @@ export interface ResourcePrice {
   mimeType: string;
   /** Price in HBAR (decimal, e.g. 0.5). */
   priceHbar: number;
+  /**
+   * Exact atomic price. When present this wins over priceHbar, which is
+   * only a display/decimal convenience and can lose precision for agents.
+   */
+  amountTinybar?: string;
   outputSchema: Record<string, unknown>;
 }
 

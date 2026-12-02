@@ -16,6 +16,7 @@ import {
   PieChart,
   ScanLine,
   SlidersHorizontal,
+  Store,
 } from 'lucide-react';
 
 // ─────────────────────────────────────────────────────────────
@@ -116,6 +117,12 @@ const RESEARCH_ITEMS: FlyItem[] = [
 ];
 
 const MORE_ITEMS: FlyItem[] = [
+  {
+    label: 'Exchange',
+    href: '/exchange',
+    description: 'Agentic intelligence market',
+    icon: <Store className="h-3.5 w-3.5" />,
+  },
   {
     label: 'Watchlist',
     href: '/monitors',
