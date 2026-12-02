@@ -33,6 +33,7 @@ import {
 } from '../services/x402/config.js';
 import { SCHEME, NETWORK, type ResourcePrice } from '../services/x402/types.js';
 import { logger } from '../logger.js';
+import { config } from '../config.js';
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -116,7 +117,10 @@ export function x402DynamicPayment(
       return res.status(503).json({ error: 'x402_merchant_disabled' });
     }
 
-    const resourceUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
+    const publicBase = config.x402Merchant.publicBaseUrl?.replace(/\/$/, '');
+    const resourceUrl = publicBase
+      ? `${publicBase}${req.originalUrl}`
+      : `${req.protocol}://${req.get('host')}${req.originalUrl}`;
     const sigHeader = req.headers['payment-signature'] as string | undefined;
 
     // ── No payment → challenge ────────────────────────────────

@@ -310,9 +310,12 @@ Reviewer path to capture for submission:
 
 Deployment note: the remote API must set `X402_MERCHANT_ENABLED=true`.
 Marketplace routes intentionally fail closed with 503 while it is missing.
-Cloudflare may return error 1010 to some non-browser user agents; that is an
-edge bot-protection artifact, not an API health failure. The autonomous buyer
-successfully used the public deployed URL.
+Set `X402_PUBLIC_BASE_URL=https://lenitnes.persidian.com/api` so x402
+resource metadata contains the public URL rather than the internal container
+hostname produced by the web rewrite. Cloudflare may return error 1010 to
+some non-browser user agents; that is an edge bot-protection artifact, not
+an API health failure. The autonomous buyer successfully used the public
+deployed URL.
 
 ### Validation snapshot — 2026-12-02
 

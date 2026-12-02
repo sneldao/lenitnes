@@ -247,6 +247,9 @@ export const envSchema = z
     X402_HCS_TOPIC_ID: z.string().optional().default(''),
     // Optional external facilitator URL (kept for future use; self-facilitation is default).
     X402_FACILITATOR_URL: z.string().optional().default(''),
+    // Public base URL used inside x402 resource metadata when the API sits
+    // behind the web rewrite (for example https://lenitnes.example/api).
+    X402_PUBLIC_BASE_URL: z.string().url().optional().default(''),
     // HBAR to fund a freshly-generated payer account (setup script).
     X402_PAYER_FUND_HBAR: floatFromString().default(20),
 

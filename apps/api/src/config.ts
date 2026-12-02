@@ -71,6 +71,7 @@ export const config = {
     payee: env.X402_MERCHANT_PAYEE || env.HEDERA_OPERATOR_ID,
     hcsTopicId: env.X402_HCS_TOPIC_ID || env.HEDERA_HCS_TOPIC_ID,
     facilitatorUrl: env.X402_FACILITATOR_URL,
+    publicBaseUrl: env.X402_PUBLIC_BASE_URL,
   },
 
   tinyfish: {
