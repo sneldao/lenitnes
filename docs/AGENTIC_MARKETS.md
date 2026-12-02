@@ -63,12 +63,17 @@ notes + one happy-path contract unless the core market lands early.
 
 ## Boundary for the submission form
 
-- **New market-layer code:** registry/listings/discovery, multi-seller
-  facilitator terms, seller reputation pages, market-event
+- **Pre-window market-layer code:** registry/listings/discovery,
+  multi-seller facilitator terms, seller reputation pages, market-event
   notarization, seed seller agents. The thin slice was implemented on
-  Dec 2, before the published Dec 3–6 build window, so the submission
-  must either use the continuity track or obtain explicit confirmation
-  that this timing is eligible.
+  Dec 2, before the published Dec 3–6 build window. It must be disclosed
+  as continuity work and must **not** be represented as in-window
+  functionality.
+- **Required in-window increment:** continuity judging still requires
+  substantive new features developed during the event. The selected
+  implementation plan is HTS access credentials + an autonomous
+  reputation-aware buyer + challenge staking; see
+  `docs/AGENTIC_MARKETS_WINDOW_PLAN.md`.
 - **Reused (documented):** x402 `exact-hedera` facilitator,
   proof-hedera anchoring, scorecard/verdict machinery, web shell.
 - **AI usage:** per ETHGlobal rules, document which files were
@@ -225,7 +230,7 @@ honest and the submission still stands.
 - [x] Seller reputation page: marketplace facts for all sellers;
       adjudicated performance only where already available
 - [x] Market-event HCS notarization with visible `pending/anchored/failed/skipped` state
-- [x] Seed seller agents ×2 (`lenitnes-markets`, `lenitnes-research`) — local/demo seed implemented; deployed proof still pending
+- [x] Seed seller agents ×2 (`lenitnes-markets`, `lenitnes-research`) — seeded locally and on the deployed instance
 - [x] `/exchange` public discovery/reputation surface — browser-smoke-tested
       against the production build locally
 - [x] Payment correctness tests — exact amount/payee acceptance, wrong amount,
@@ -235,6 +240,9 @@ honest and the submission still stands.
       testnet to distinct seller payees and wrote HCS receipts/market events
 - [x] Deployed testnet purchase proof — public deployed instance at
       `https://lenitnes.persidian.com` settled the market feed purchase
+- [ ] In-window HTS access credentials — not started before the official window
+- [ ] In-window autonomous reputation-aware buyer — not started before the official window
+- [ ] In-window challenge staking contract path — not started before the official window
 - [ ] Submission: repo link, 2–4 min video (own voice, ≥720p, no AI
       VO), partner-prize justification citing agent-kit PR #968
 
