@@ -48,6 +48,16 @@ request; fonts are now self-hosted via `next/font` (FCP −1.4-1.7s,
 CLS → 0). The remaining lever is the SSR/streaming + route-level
 code splitting refactor below.
 
+## Research-integrity pilot
+
+The next [research] milestone is a pilot with one academic or nonprofit lab.
+Start with one public scientific software repository and a small set of claims
+its maintainers agree are in scope. Replay a historical change as a demo and
+label it retrospective. Then monitor prospectively: record each alert and its
+evidence before the outcome, and have a maintainer adjudicate any later public
+record event. Start with the existing pipeline; do not train a new model or
+allocate GPU compute for this pilot.
+
 ## What exists (trading direction)
 
 - **Core pipeline**: 10 commit detectors → agent scoring (rubric v4)
