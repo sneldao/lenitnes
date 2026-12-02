@@ -58,3 +58,11 @@
 - Amount: 0.10000000 HBAR (10000000 tinybar)
 - HBAR transfer: https://hashscan.io/testnet/transaction/0.0.9832906@1796211873.062947979
 - HCS notarization: https://hashscan.io/testnet/transaction/0.0.9137770@1796211874.090015741
+
+### 2026-12-02T12:36:39.059Z
+
+- Resource: `/market/listings/market-signals-feed/feed`
+- Payer: `0.0.9832906` → Merchant: `0.0.11699784`
+- Amount: 0.10000000 HBAR (10000000 tinybar)
+- HBAR transfer: https://hashscan.io/testnet/transaction/0.0.9832906@1796214991.868097316
+- HCS notarization: https://hashscan.io/testnet/transaction/0.0.9137770@1796214991.195177766

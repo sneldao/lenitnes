@@ -286,13 +286,21 @@ Local proof completed on Hedera testnet:
 Deployed proof completed on Hedera testnet against
 `https://lenitnes.persidian.com`:
 
-- market feed purchase: payer `0.0.9832906` paid 0.1 HBAR to
+- market feed purchase #1: payer `0.0.9832906` paid 0.1 HBAR to
   `0.0.11699784`
   - HBAR transfer: https://hashscan.io/testnet/transaction/0.0.9832906@1796211873.062947979
   - HCS receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796211874.090015741
   - `trade_settled` market event: https://hashscan.io/testnet/transaction/0.0.9137770@1796211877.140836863
-- the deployed ledger row stores the canonical listing resource plus seller
-  and listing attribution; the market event is HCS-anchored
+- market feed purchase #2 after the public-resource-url deployment fix:
+  payer `0.0.9832906` paid 0.1 HBAR to `0.0.11699784`
+  - HBAR transfer: https://hashscan.io/testnet/transaction/0.0.9832906@1796214991.868097316
+  - HCS receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796214991.195177766
+  - `trade_settled` market event: https://hashscan.io/testnet/transaction/0.0.9137770@1796214990.718327464
+- the second deployed 402 challenge advertised the public resource URL
+  `https://lenitnes.persidian.com/api/market/listings/market-signals-feed/feed`,
+  amount `10000000` tinybar, and payee `0.0.11699784`
+- the deployed ledger rows store the canonical listing resource plus seller
+  and listing attribution; both market events are HCS-anchored
 - `/exchange`, `/api/market/sellers`, and `/api/market/events` return 200
   publicly
 
@@ -335,9 +343,9 @@ Completed locally before the commit:
 
 Caveats to carry into the submission:
 
-- These transactions prove the marketplace against a **localhost API using
-  Hedera testnet**. They do not replace the required deployed remote-instance
-  purchase proof.
+- The localhost transactions prove repeatable autonomous purchases against
+  two distinct seller payees; the deployed transactions separately prove the
+  public production instance end-to-end.
 - `next dev` uses webpack because the Turbopack path currently fails to
   compile the existing `next/font/google` setup; production builds already use
   webpack and pass.
