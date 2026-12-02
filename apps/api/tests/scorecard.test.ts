@@ -318,7 +318,11 @@ describe('scorecard.recentCalls', () => {
     await recentCalls(5);
     expect(mockQuery).toHaveBeenCalledWith(
       expect.stringMatching(
+<<<<<<< HEAD
         /COALESCE\(s\.asset, m\.asset_mapping->>'coingeckoId'\)[\s\S]*END AS outcome_status[\s\S]*LEFT JOIN LATERAL[\s\S]*ORDER BY s\.detected_at DESC[\s\S]*LIMIT \$1/s,
+=======
+        /COALESCE\(s\.asset, m\.asset_mapping->>'coingeckoId'\)[\s\S]*outcome_status[\s\S]*LEFT JOIN LATERAL[\s\S]*ORDER BY created_at DESC/s,
+>>>>>>> origin/main
       ),
       [5],
     );

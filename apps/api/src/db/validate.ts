@@ -8,11 +8,17 @@ const EXPECTED_TABLES = [
   'monitors',
   'signals',
   'orders',
+  'positions',
   'signal_classifications',
   'signal_outcomes',
   'detector_backtest_stats',
   'agent_scores',
   'treasury_wallets',
+  'x402_payments',
+  'market_sellers',
+  'market_listings',
+  'market_seller_signals',
+  'market_events',
 ];
 
 export async function validateSchema(): Promise<{ ok: boolean; missing: string[] }> {

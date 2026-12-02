@@ -1,0 +1,740 @@
+import crypto from 'node:crypto';
+import type { PoolClient } from 'pg';
+import { query, withTransaction } from '../db/pool.js';
+import { config } from '../config.js';
+import { logger } from '../logger.js';
+import { hederaProofService } from './proof-hedera.js';
+
+// ─────────────────────────────────────────────────────────────
+// Agentic market — seller/listing registry, marketplace-hosted
+// seller signals, and HCS-auditable market events.
+//
+// The x402 facilitator stays generic: it verifies amount + payee from
+// payment requirements. This module owns the market meaning of those
+// requirements — which seller is being paid, for which listing, and how
+// that trade becomes part of the public provenance record.
+// ─────────────────────────────────────────────────────────────
+
+export const HBAR_TINYBAR = 100_000_000n;
+
+export interface MarketSellerRow {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  payee_account_id: string;
+  api_key_hash: string;
+  hcs_topic_id: string | null;
+  homepage_url: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MarketListingRow {
+  id: string;
+  seller_id: string;
+  slug: string;
+  title: string;
+  description: string;
+  price_tinybar: string;
+  asset: string;
+  mime_type: string;
+  output_schema: Record<string, unknown>;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MarketSellerSignalRow {
+  id: string;
+  seller_id: string;
+  listing_id: string;
+  title: string;
+  summary: string | null;
+  payload: Record<string, unknown>;
+  detected_at: string;
+  hcs_tx_id: string | null;
+  created_at: string;
+}
+
+export type MarketEventType =
+  | 'seller_registered'
+  | 'listing_created'
+  | 'terms_changed'
+  | 'signal_published'
+  | 'trade_settled';
+
+export interface MarketEventRow {
+  id: string;
+  event_type: MarketEventType;
+  seller_id: string | null;
+  listing_id: string | null;
+  seller_signal_id: string | null;
+  payment_reference: string | null;
+  hcs_status: 'pending' | 'anchored' | 'failed' | 'skipped';
+  hcs_tx_id: string | null;
+  hcs_error: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
+  notarized_at: string | null;
+}
+
+export type PublicMarketSeller = Omit<MarketSellerRow, 'api_key_hash'> & {
+  signal_count?: number;
+  first_signal_at?: string | null;
+  last_signal_at?: string | null;
+  trade_count?: number;
+  settled_trade_count?: number;
+  volume_tinybar?: string;
+  volume_hbar?: string;
+};
+
+export type PublicMarketListing = Omit<MarketListingRow, 'price_tinybar'> & {
+  price_tinybar: string;
+  price_hbar: string;
+  seller_slug?: string;
+  seller_name?: string;
+  seller_payee_account_id?: string;
+};
+
+export function tinybarToHbarString(value: string | bigint | number): string {
+  const tinybar = BigInt(value);
+  const negative = tinybar < 0n;
+  const abs = negative ? -tinybar : tinybar;
+  const whole = abs / HBAR_TINYBAR;
+  const fraction = (abs % HBAR_TINYBAR).toString().padStart(8, '0').replace(/0+$/, '');
+  return `${negative ? '-' : ''}${whole.toString()}${fraction ? `.${fraction}` : ''}`;
+}
+
+export function hbarToTinybarExact(hbar: number): bigint {
+  return BigInt(Math.round(hbar * Number(HBAR_TINYBAR)));
+}
+
+export function generateSellerApiKey(): string {
+  return `lnt_seller_${crypto.randomBytes(24).toString('hex')}`;
+}
+
+export function hashSellerApiKey(apiKey: string): string {
+  return crypto.createHash('sha256').update(apiKey).digest('hex');
+}
+
+function publicSeller(row: MarketSellerRow): PublicMarketSeller {
+  const { api_key_hash: _apiKeyHash, ...rest } = row;
+  return rest;
+}
+
+type ListingJoinedRow = MarketListingRow & {
+  seller_slug?: string;
+  seller_name?: string;
+  seller_payee_account_id?: string;
+  seller_hcs_topic_id?: string | null;
+};
+
+function publicListing(row: ListingJoinedRow): PublicMarketListing {
+  return {
+    ...row,
+    price_tinybar: row.price_tinybar.toString(),
+    price_hbar: tinybarToHbarString(row.price_tinybar),
+  } as PublicMarketListing;
+}
+
+interface SellerStatsRow extends MarketSellerRow {
+  signal_count: number;
+  first_signal_at: string | null;
+  last_signal_at: string | null;
+  trade_count: number;
+  settled_trade_count: number;
+  volume_tinybar: string;
+}
+
+const SELLER_STATS_SELECT = `
+  SELECT s.*,
+         COALESCE(sig.signal_count, 0)::int AS signal_count,
+         sig.first_signal_at,
+         sig.last_signal_at,
+         COALESCE(tr.trade_count, 0)::int AS trade_count,
+         COALESCE(tr.settled_trade_count, 0)::int AS settled_trade_count,
+         COALESCE(tr.volume_tinybar, 0)::text AS volume_tinybar
+    FROM market_sellers s
+    LEFT JOIN LATERAL (
+      SELECT COUNT(*)::int AS signal_count,
+             MIN(detected_at) AS first_signal_at,
+             MAX(detected_at) AS last_signal_at
+        FROM market_seller_signals ms
+       WHERE ms.seller_id = s.id
+    ) sig ON true
+    LEFT JOIN LATERAL (
+      SELECT COUNT(*)::int AS trade_count,
+             COUNT(*) FILTER (WHERE settlement_status = 'settled')::int AS settled_trade_count,
+             COALESCE(SUM(amount_tinybar) FILTER (WHERE settlement_status = 'settled'), 0) AS volume_tinybar
+        FROM x402_payments xp
+       WHERE xp.seller_id = s.id
+    ) tr ON true
+`;
+
+function withSellerStats(row: SellerStatsRow): PublicMarketSeller {
+  return {
+    ...publicSeller(row),
+    signal_count: Number(row.signal_count ?? 0),
+    first_signal_at: row.first_signal_at,
+    last_signal_at: row.last_signal_at,
+    trade_count: Number(row.trade_count ?? 0),
+    settled_trade_count: Number(row.settled_trade_count ?? 0),
+    volume_tinybar: row.volume_tinybar?.toString() ?? '0',
+    volume_hbar: tinybarToHbarString(row.volume_tinybar ?? '0'),
+  };
+}
+
+async function insertMarketEvent(
+  client: PoolClient | null,
+  input: {
+    eventType: MarketEventType;
+    sellerId?: string | null;
+    listingId?: string | null;
+    sellerSignalId?: string | null;
+    paymentReference?: string | null;
+    payload?: Record<string, unknown>;
+  },
+): Promise<string> {
+  const sql = `INSERT INTO market_events
+       (event_type, seller_id, listing_id, seller_signal_id, payment_reference, payload)
+     VALUES ($1,$2,$3,$4,$5,$6)
+     RETURNING id`;
+  const params = [
+    input.eventType,
+    input.sellerId ?? null,
+    input.listingId ?? null,
+    input.sellerSignalId ?? null,
+    input.paymentReference ?? null,
+    input.payload ?? {},
+  ];
+  const result = client
+    ? await client.query<{ id: string }>(sql, params)
+    : await query<{ id: string }>(sql, params);
+  return result.rows[0].id;
+}
+
+export interface CreateSellerInput {
+  slug: string;
+  name: string;
+  description?: string;
+  payeeAccountId: string;
+  hcsTopicId?: string | null;
+  homepageUrl?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export async function createSeller(
+  input: CreateSellerInput,
+): Promise<{ seller: PublicMarketSeller; apiKey: string; eventId: string }> {
+  const apiKey = generateSellerApiKey();
+  const apiKeyHash = hashSellerApiKey(apiKey);
+
+  return withTransaction(async (client) => {
+    const { rows } = await client.query<MarketSellerRow>(
+      `INSERT INTO market_sellers
+         (slug, name, description, payee_account_id, api_key_hash, hcs_topic_id, homepage_url, metadata)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING *`,
+      [
+        input.slug,
+        input.name,
+        input.description ?? '',
+        input.payeeAccountId,
+        apiKeyHash,
+        input.hcsTopicId ?? null,
+        input.homepageUrl ?? null,
+        input.metadata ?? {},
+      ],
+    );
+    const seller = rows[0];
+    const eventId = await insertMarketEvent(client, {
+      eventType: 'seller_registered',
+      sellerId: seller.id,
+      payload: {
+        seller_slug: seller.slug,
+        name: seller.name,
+        payee_account_id: seller.payee_account_id,
+      },
+    });
+    return { seller: publicSeller(seller), apiKey, eventId };
+  });
+}
+
+export interface PatchSellerInput {
+  name?: string;
+  description?: string;
+  payeeAccountId?: string;
+  hcsTopicId?: string | null;
+  homepageUrl?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export async function updateSeller(
+  seller: MarketSellerRow,
+  input: PatchSellerInput,
+): Promise<{ seller: PublicMarketSeller; eventId: string }> {
+  return withTransaction(async (client) => {
+    const assignments: string[] = [];
+    const values: unknown[] = [seller.id];
+    const add = (column: string, value: unknown) => {
+      values.push(value);
+      assignments.push(`${column} = $${values.length}`);
+    };
+
+    if (input.name !== undefined) add('name', input.name);
+    if (input.description !== undefined) add('description', input.description);
+    if (input.payeeAccountId !== undefined) add('payee_account_id', input.payeeAccountId);
+    if (input.hcsTopicId !== undefined) add('hcs_topic_id', input.hcsTopicId);
+    if (input.homepageUrl !== undefined) add('homepage_url', input.homepageUrl);
+    if (input.metadata !== undefined) add('metadata', input.metadata);
+
+    if (assignments.length === 0) {
+      return { seller: publicSeller(seller), eventId: '' };
+    }
+
+    const { rows } = await client.query<MarketSellerRow>(
+      `UPDATE market_sellers
+          SET ${assignments.join(', ')}, updated_at = now()
+        WHERE id = $1
+        RETURNING *`,
+      values,
+    );
+    const updated = rows[0];
+    const eventId = await insertMarketEvent(client, {
+      eventType: 'terms_changed',
+      sellerId: seller.id,
+      payload: {
+        seller_slug: seller.slug,
+        before: {
+          name: seller.name,
+          payee_account_id: seller.payee_account_id,
+          hcs_topic_id: seller.hcs_topic_id,
+          homepage_url: seller.homepage_url,
+        },
+        after: {
+          name: updated.name,
+          payee_account_id: updated.payee_account_id,
+          hcs_topic_id: updated.hcs_topic_id,
+          homepage_url: updated.homepage_url,
+        },
+      },
+    });
+    return { seller: publicSeller(updated), eventId };
+  });
+}
+
+export async function findSellerByApiKey(apiKey: string): Promise<MarketSellerRow | null> {
+  const hash = hashSellerApiKey(apiKey);
+  const { rows } = await query<MarketSellerRow>(
+    `SELECT * FROM market_sellers WHERE api_key_hash = $1`,
+    [hash],
+  );
+  return rows[0] ?? null;
+}
+
+export async function listSellers(): Promise<PublicMarketSeller[]> {
+  const { rows } = await query<SellerStatsRow>(`${SELLER_STATS_SELECT} ORDER BY s.created_at DESC`);
+  return rows.map(withSellerStats);
+}
+
+export async function getSellerBySlug(slug: string): Promise<PublicMarketSeller | null> {
+  const { rows } = await query<SellerStatsRow>(`${SELLER_STATS_SELECT} WHERE s.slug = $1`, [slug]);
+  return rows[0] ? withSellerStats(rows[0]) : null;
+}
+
+export interface CreateListingInput {
+  slug: string;
+  title: string;
+  description?: string;
+  priceTinybar: bigint;
+  outputSchema?: Record<string, unknown>;
+  active?: boolean;
+}
+
+export async function createListing(
+  seller: MarketSellerRow,
+  input: CreateListingInput,
+): Promise<{ listing: PublicMarketListing; eventId: string }> {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query<MarketListingRow>(
+      `INSERT INTO market_listings
+         (seller_id, slug, title, description, price_tinybar, output_schema, active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       RETURNING *`,
+      [
+        seller.id,
+        input.slug,
+        input.title,
+        input.description ?? '',
+        input.priceTinybar.toString(),
+        input.outputSchema ?? {},
+        input.active ?? true,
+      ],
+    );
+    const listing = rows[0];
+    const eventId = await insertMarketEvent(client, {
+      eventType: 'listing_created',
+      sellerId: seller.id,
+      listingId: listing.id,
+      payload: {
+        seller_slug: seller.slug,
+        listing_slug: listing.slug,
+        title: listing.title,
+        price_tinybar: listing.price_tinybar.toString(),
+        price_hbar: tinybarToHbarString(listing.price_tinybar),
+        payee_account_id: seller.payee_account_id,
+      },
+    });
+    return { listing: publicListing(listing), eventId };
+  });
+}
+
+export interface PatchListingInput {
+  title?: string;
+  description?: string;
+  priceTinybar?: bigint;
+  outputSchema?: Record<string, unknown>;
+  active?: boolean;
+}
+
+export async function updateListing(
+  seller: MarketSellerRow,
+  listingId: string,
+  input: PatchListingInput,
+): Promise<{ listing: PublicMarketListing; eventId: string } | null> {
+  return withTransaction(async (client) => {
+    const { rows: beforeRows } = await client.query<MarketListingRow>(
+      `SELECT * FROM market_listings WHERE id = $1 AND seller_id = $2`,
+      [listingId, seller.id],
+    );
+    const before = beforeRows[0];
+    if (!before) return null;
+
+    const { rows } = await client.query<MarketListingRow>(
+      `UPDATE market_listings
+          SET title = COALESCE($3, title),
+              description = COALESCE($4, description),
+              price_tinybar = COALESCE($5, price_tinybar),
+              output_schema = COALESCE($6, output_schema),
+              active = COALESCE($7, active),
+              updated_at = now()
+        WHERE id = $1 AND seller_id = $2
+        RETURNING *`,
+      [
+        listingId,
+        seller.id,
+        input.title ?? null,
+        input.description ?? null,
+        input.priceTinybar?.toString() ?? null,
+        input.outputSchema ?? null,
+        input.active ?? null,
+      ],
+    );
+    const listing = rows[0];
+    const eventId = await insertMarketEvent(client, {
+      eventType: 'terms_changed',
+      sellerId: seller.id,
+      listingId: listing.id,
+      payload: {
+        seller_slug: seller.slug,
+        listing_slug: listing.slug,
+        before: {
+          title: before.title,
+          price_tinybar: before.price_tinybar.toString(),
+          active: before.active,
+        },
+        after: {
+          title: listing.title,
+          price_tinybar: listing.price_tinybar.toString(),
+          active: listing.active,
+        },
+      },
+    });
+    return { listing: publicListing(listing), eventId };
+  });
+}
+
+export async function listListings(options?: {
+  includeInactive?: boolean;
+}): Promise<PublicMarketListing[]> {
+  const includeInactive = options?.includeInactive ?? false;
+  const { rows } = await query<ListingJoinedRow>(
+    `SELECT l.*, s.slug AS seller_slug, s.name AS seller_name,
+            s.payee_account_id AS seller_payee_account_id
+       FROM market_listings l
+       JOIN market_sellers s ON s.id = l.seller_id
+      ${includeInactive ? '' : 'WHERE l.active = true'}
+      ORDER BY l.created_at DESC`,
+  );
+  return rows.map(publicListing);
+}
+
+export type MarketListingWithSeller = PublicMarketListing & {
+  seller_payee_account_id: string;
+  seller_hcs_topic_id?: string | null;
+};
+
+export async function getListingBySlug(slug: string): Promise<MarketListingWithSeller | null> {
+  const { rows } = await query<ListingJoinedRow>(
+    `SELECT l.*, s.slug AS seller_slug, s.name AS seller_name,
+            s.payee_account_id AS seller_payee_account_id,
+            s.hcs_topic_id AS seller_hcs_topic_id
+       FROM market_listings l
+       JOIN market_sellers s ON s.id = l.seller_id
+      WHERE l.slug = $1`,
+    [slug],
+  );
+  return rows[0] ? (publicListing(rows[0]) as MarketListingWithSeller) : null;
+}
+
+export async function listListingsForSeller(sellerId: string): Promise<PublicMarketListing[]> {
+  const { rows } = await query<ListingJoinedRow>(
+    `SELECT l.*, s.slug AS seller_slug, s.name AS seller_name,
+            s.payee_account_id AS seller_payee_account_id
+       FROM market_listings l
+       JOIN market_sellers s ON s.id = l.seller_id
+      WHERE l.seller_id = $1
+      ORDER BY l.created_at DESC`,
+    [sellerId],
+  );
+  return rows.map(publicListing);
+}
+
+export interface CreateSellerSignalInput {
+  listingId?: string;
+  listingSlug?: string;
+  title: string;
+  summary?: string | null;
+  payload?: Record<string, unknown>;
+  detectedAt?: string | null;
+}
+
+export async function createSellerSignal(
+  seller: MarketSellerRow,
+  input: CreateSellerSignalInput,
+): Promise<{ signal: MarketSellerSignalRow; eventId: string } | null> {
+  return withTransaction(async (client) => {
+    const { rows: listingRows } = await client.query<MarketListingRow>(
+      `SELECT * FROM market_listings
+        WHERE seller_id = $1 AND (${input.listingId ? 'id = $2' : 'slug = $2'})`,
+      [seller.id, input.listingId ?? input.listingSlug],
+    );
+    const listing = listingRows[0];
+    if (!listing) return null;
+
+    const detectedAt = input.detectedAt ? new Date(input.detectedAt) : new Date();
+    const { rows } = await client.query<MarketSellerSignalRow>(
+      `INSERT INTO market_seller_signals
+         (seller_id, listing_id, title, summary, payload, detected_at)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       RETURNING *`,
+      [seller.id, listing.id, input.title, input.summary ?? null, input.payload ?? {}, detectedAt],
+    );
+    const signal = rows[0];
+    const eventId = await insertMarketEvent(client, {
+      eventType: 'signal_published',
+      sellerId: seller.id,
+      listingId: listing.id,
+      sellerSignalId: signal.id,
+      payload: {
+        seller_slug: seller.slug,
+        listing_slug: listing.slug,
+        seller_signal_id: signal.id,
+        title: signal.title,
+        detected_at: signal.detected_at,
+      },
+    });
+    return { signal, eventId };
+  });
+}
+
+export async function listListingSignals(
+  listingId: string,
+  limit = 20,
+): Promise<MarketSellerSignalRow[]> {
+  const { rows } = await query<MarketSellerSignalRow>(
+    `SELECT * FROM market_seller_signals
+      WHERE listing_id = $1
+      ORDER BY detected_at DESC
+      LIMIT $2`,
+    [listingId, Math.min(Math.max(limit, 1), 100)],
+  );
+  return rows;
+}
+
+export async function listRecentMarketEvents(
+  limit = 50,
+): Promise<Array<MarketEventRow & Record<string, unknown>>> {
+  const { rows } = await query<MarketEventRow & Record<string, unknown>>(
+    `SELECT e.*, s.slug AS seller_slug, s.name AS seller_name, l.slug AS listing_slug
+       FROM market_events e
+       LEFT JOIN market_sellers s ON s.id = e.seller_id
+       LEFT JOIN market_listings l ON l.id = e.listing_id
+      ORDER BY e.created_at DESC
+      LIMIT $1`,
+    [Math.min(Math.max(limit, 1), 200)],
+  );
+  return rows;
+}
+
+export async function listMarketEventsForSeller(
+  sellerId: string,
+  limit = 20,
+): Promise<Array<MarketEventRow & Record<string, unknown>>> {
+  const { rows } = await query<MarketEventRow & Record<string, unknown>>(
+    `SELECT e.*, s.slug AS seller_slug, s.name AS seller_name, l.slug AS listing_slug
+       FROM market_events e
+       LEFT JOIN market_sellers s ON s.id = e.seller_id
+       LEFT JOIN market_listings l ON l.id = e.listing_id
+      WHERE e.seller_id = $1
+      ORDER BY e.created_at DESC
+      LIMIT $2`,
+    [sellerId, Math.min(Math.max(limit, 1), 100)],
+  );
+  return rows;
+}
+
+async function getMarketEvent(
+  eventId: string,
+): Promise<(MarketEventRow & Record<string, unknown>) | null> {
+  const { rows } = await query<MarketEventRow & Record<string, unknown>>(
+    `SELECT e.*, s.slug AS seller_slug, s.name AS seller_name, s.hcs_topic_id AS seller_hcs_topic_id,
+            l.slug AS listing_slug
+       FROM market_events e
+       LEFT JOIN market_sellers s ON s.id = e.seller_id
+       LEFT JOIN market_listings l ON l.id = e.listing_id
+      WHERE e.id = $1`,
+    [eventId],
+  );
+  return rows[0] ?? null;
+}
+
+async function markEventHcs(
+  eventId: string,
+  status: 'anchored' | 'failed' | 'skipped',
+  txId: string | null,
+  error: string | null,
+): Promise<void> {
+  await query(
+    `UPDATE market_events
+        SET hcs_status = $2,
+            hcs_tx_id = $3,
+            hcs_error = $4,
+            notarized_at = CASE WHEN $2 = 'anchored' THEN now() ELSE notarized_at END
+      WHERE id = $1`,
+    [eventId, status, txId, error],
+  );
+  if (txId) {
+    await query(
+      `UPDATE market_seller_signals
+          SET hcs_tx_id = $2
+        WHERE id = (SELECT seller_signal_id FROM market_events WHERE id = $1)
+          AND hcs_tx_id IS NULL`,
+      [eventId, txId],
+    ).catch(() => undefined);
+  }
+}
+
+/**
+ * Best-effort HCS notarization for a market event. The event row is the
+ * visible state machine: pending → anchored | failed | skipped. A failure
+ * must remain inspectable instead of silently disappearing.
+ */
+export async function notarizeMarketEvent(eventId: string): Promise<void> {
+  const event = await getMarketEvent(eventId);
+  if (!event) return;
+
+  const topicId =
+    (event.seller_hcs_topic_id as string | null) ?? config.x402Merchant.hcsTopicId ?? null;
+  if (
+    !topicId ||
+    !config.hedera.operatorId ||
+    !config.hedera.operatorKey ||
+    !hederaProofService.writeHcsMessage
+  ) {
+    await markEventHcs(eventId, 'skipped', null, 'hedera_not_configured');
+    return;
+  }
+
+  try {
+    const result = await hederaProofService.writeHcsMessage(
+      {
+        kind: 'lenitnes-market-event',
+        version: 1,
+        event_type: event.event_type,
+        event_id: event.id,
+        seller_id: event.seller_id,
+        seller_slug: event.seller_slug ?? null,
+        listing_id: event.listing_id,
+        listing_slug: event.listing_slug ?? null,
+        seller_signal_id: event.seller_signal_id,
+        payment_reference: event.payment_reference,
+        payload: event.payload,
+        created_at: event.created_at,
+      },
+      {
+        topicId,
+        memo: `LENITNES market ${event.event_type}`,
+      },
+    );
+
+    if (!result.hederaTxId) {
+      await markEventHcs(eventId, 'failed', null, 'hcs_write_returned_no_transaction_id');
+      return;
+    }
+    await markEventHcs(eventId, 'anchored', result.hederaTxId, null);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.warn({ err, eventId }, 'market event HCS notarization failed');
+    await markEventHcs(eventId, 'failed', null, message.slice(0, 500));
+  }
+}
+
+export async function attributePaymentToMarket(
+  paymentReference: string,
+  sellerId: string,
+  listingId: string,
+): Promise<void> {
+  await query(
+    `UPDATE x402_payments
+        SET seller_id = $2,
+            listing_id = $3
+      WHERE payment_reference = $1`,
+    [paymentReference, sellerId, listingId],
+  );
+}
+
+export async function recordTradeSettlement(input: {
+  paymentReference: string;
+  sellerId: string;
+  listingId: string;
+  sellerSlug: string;
+  listingSlug: string;
+  payer: string;
+  payee: string;
+  amountTinybar: string;
+  hederaTxId: string;
+  paymentHcsTxId?: string | null;
+}): Promise<string> {
+  await attributePaymentToMarket(input.paymentReference, input.sellerId, input.listingId);
+  const eventId = await insertMarketEvent(null, {
+    eventType: 'trade_settled',
+    sellerId: input.sellerId,
+    listingId: input.listingId,
+    paymentReference: input.paymentReference,
+    payload: {
+      seller_slug: input.sellerSlug,
+      listing_slug: input.listingSlug,
+      payer: input.payer,
+      payee: input.payee,
+      amount_tinybar: input.amountTinybar,
+      amount_hbar: tinybarToHbarString(input.amountTinybar),
+      hedera_tx_id: input.hederaTxId,
+      payment_hcs_tx_id: input.paymentHcsTxId ?? null,
+    },
+  });
+  await notarizeMarketEvent(eventId);
+  return eventId;
+}
