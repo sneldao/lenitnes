@@ -20,7 +20,8 @@ import {
 } from '../services/market.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const KEY_FILE = path.resolve(__dirname, '../../.market-seed-keys.json');
+const KEY_FILE =
+  process.env.MARKET_SEED_KEY_FILE ?? path.resolve(__dirname, '../../.market-seed-keys.json');
 const SELLER_ACCOUNTS_FILE = path.resolve(__dirname, '../../../.x402-market-sellers.json');
 const defaultPayee = config.x402Merchant.payee ?? config.hedera.operatorId ?? '0.0.0';
 
@@ -148,8 +149,15 @@ async function main() {
     }
   }
 
-  fs.writeFileSync(KEY_FILE, JSON.stringify(keys, null, 2), { mode: 0o600 });
-  console.log(`seller API keys written to ${KEY_FILE}`);
+  try {
+    fs.writeFileSync(KEY_FILE, JSON.stringify(keys, null, 2), { mode: 0o600 });
+    console.log(`seller API keys written to ${KEY_FILE}`);
+  } catch (err) {
+    // In the production image /app is intentionally read-only for the node
+    // user. Seeding is still valid without seller-key persistence; operators
+    // can set MARKET_SEED_KEY_FILE to a writable path when they need the keys.
+    console.warn(`warning: could not persist seller API keys to ${KEY_FILE}:`, err);
+  }
   console.log('market demo seed complete');
 }
 

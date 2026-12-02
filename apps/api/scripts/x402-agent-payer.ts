@@ -182,7 +182,8 @@ async function main() {
   const existing = fs.existsSync(linksFile)
     ? fs.readFileSync(linksFile, 'utf8')
     : '# x402 demo — on-chain payment links\n\n';
-  fs.writeFileSync(linksFile, existing + entry + '\n');
+  const separator = existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n';
+  fs.writeFileSync(linksFile, existing + separator + entry + '\n');
   console.log(`\n📝 Links appended → docs/x402-demo-links.md`);
 
   client.close();

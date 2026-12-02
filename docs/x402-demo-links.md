@@ -49,3 +49,12 @@
 - Amount: 0.20000000 HBAR (20000000 tinybar)
 - HBAR transfer: https://hashscan.io/testnet/transaction/0.0.9832906@1796208656.597208539
 - HCS notarization: https://hashscan.io/testnet/transaction/0.0.9137770@1796208657.175794472
+
+### 2026-12-02T11:44:41.395Z
+
+- Environment: deployed `https://lenitnes.persidian.com`
+- Resource: `/market/listings/market-signals-feed/feed`
+- Payer: `0.0.9832906` → Merchant: `0.0.11699784`
+- Amount: 0.10000000 HBAR (10000000 tinybar)
+- HBAR transfer: https://hashscan.io/testnet/transaction/0.0.9832906@1796211873.062947979
+- HCS notarization: https://hashscan.io/testnet/transaction/0.0.9137770@1796211874.090015741

@@ -233,7 +233,8 @@ honest and the submission still stands.
       inactive listings, and exact tinybar conversion covered
 - [x] Local autonomous purchase proof — both seeded listings settled on Hedera
       testnet to distinct seller payees and wrote HCS receipts/market events
-- [ ] Deployed testnet purchase proof (remote instance, not localhost)
+- [x] Deployed testnet purchase proof — public deployed instance at
+      `https://lenitnes.persidian.com` settled the market feed purchase
 - [ ] Submission: repo link, 2–4 min video (own voice, ≥720p, no AI
       VO), partner-prize justification citing agent-kit PR #968
 
@@ -282,18 +283,36 @@ Local proof completed on Hedera testnet:
   - HBAR transfer: https://hashscan.io/testnet/transaction/0.0.9832906@1796208656.597208539
   - HCS receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796208657.175794472
 
-Before submission, reproduce at least one purchase on the deployed remote
-instance and capture the reviewer path:
+Deployed proof completed on Hedera testnet against
+`https://lenitnes.persidian.com`:
+
+- market feed purchase: payer `0.0.9832906` paid 0.1 HBAR to
+  `0.0.11699784`
+  - HBAR transfer: https://hashscan.io/testnet/transaction/0.0.9832906@1796211873.062947979
+  - HCS receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796211874.090015741
+  - `trade_settled` market event: https://hashscan.io/testnet/transaction/0.0.9137770@1796211877.140836863
+- the deployed ledger row stores the canonical listing resource plus seller
+  and listing attribution; the market event is HCS-anchored
+- `/exchange`, `/api/market/sellers`, and `/api/market/events` return 200
+  publicly
+
+Reviewer path to capture for submission:
 
 1. `/exchange` shows two sellers, distinct payees, prices, marketplace facts,
    and recent `trade_settled` events.
 2. seller profile shows marketplace facts separately from adjudicated
    performance.
-3. a fresh autonomous purchase returns 200, delivers listing content, and
-   exposes the HBAR + HCS HashScan links.
+3. the deployed autonomous purchase returned 200, delivered listing content,
+   and exposed the HBAR + HCS HashScan links above.
 4. `docs/x402-demo-links.md` contains the deployed purchase links.
 5. continuity disclosure names the pre-existing x402/HCS/scorecard layer and
    the new market-layer files explicitly.
+
+Deployment note: the remote API must set `X402_MERCHANT_ENABLED=true`.
+Marketplace routes intentionally fail closed with 503 while it is missing.
+Cloudflare may return error 1010 to some non-browser user agents; that is an
+edge bot-protection artifact, not an API health failure. The autonomous buyer
+successfully used the public deployed URL.
 
 ### Validation snapshot — 2026-12-02
 
