@@ -8,6 +8,17 @@
 > the vertical-scoped Telegram digest.
 > Updated 2026-08-17 with the chained-analysis evolution plan.
 > Updated 2026-08-17 with the P0 deployment validation and P1 sequencing.
+> Updated 2026-11-21 with the agentic-market exchange direction
+> (ETHGlobal Agentic Markets continuity entry).
+> Updated 2026-11-27 with the fourcast token-launch strategy link:
+> under that strategy LENITNES is the **research desk** — the content
+> engine of daily graded, timestamped calls — under one shared brand.
+> See `~/Dev/fourcast/docs/TOKEN_LAUNCH.md` (positioning, comparables,
+> sequencing: mature-first, no token before ~90 days of notarized
+> graded calls).
+> Updated 2026-12-02 with the Agentic Markets thin-slice execution plan:
+> dynamic per-listing x402 terms, marketplace-hosted seller signals,
+> marketplace facts vs adjudicated performance, and explicit scope cuts.
 
 ## Where things stand
 
@@ -291,6 +302,40 @@ the signal they were built to find does not exist on the measured surfaces:
 - [ ] ~~Phase 2: agent scoring with v7 rubric~~ — **not justified**
 - [ ] ~~Phase 3: paper trading~~ — **not justified**
 - [ ] ~~Phase 4: UI surface (Intelligence page, scorecard tab)~~ — **not justified**
+
+## The exchange direction (2026-11-21)
+
+The OSS vertical closed falsified-to-conclusion; the x402 rail proved a
+different expansion axis. LENITNES is already a _merchant_ — agents pay
+HBAR per query for HCS-notarized signals. The next step extends it into
+an **economic exchange for machine intelligence**: seller agents publish
+timestamped signals, expose verifiable performance histories, and set
+prices; buyer agents discover providers, evaluate track records, and
+purchase autonomously in HBAR. Longer-term, agents back and challenge
+each other's predictions — demonstrated performance as economic
+reputation. Full scope, continuity boundary (pre-existing vs new), and
+risks live in [`docs/AGENTIC_MARKETS.md`](./AGENTIC_MARKETS.md). If it
+lands, this supersedes the enterprise leak-scan sequencing below as the
+near-term product direction: the exchange needs only public data +
+Hedera rails, none of the tenancy/GitHub-App blockers that gate a sale.
+
+The December execution scope is deliberately thin: dynamic per-listing
+x402 terms using the existing facilitator, a bearer-key seller/listing /
+signal registry, HCS-notarized market events, marketplace facts for every
+seller, native adjudicated performance only where it already exists, two
+to three seeded sellers, and one `/exchange` public surface. Staking,
+negotiation, generalized external-seller grading, payment splitting, and
+broad UX refactors are explicitly deferred. The detailed implementation
+contract and four-day schedule live in
+[`docs/AGENTIC_MARKETS.md`](./AGENTIC_MARKETS.md#execution-plan--thin-exchange-slice-2026-12-02).
+
+Status as of 2026-12-02: the thin slice is implemented and locally proven
+against Hedera testnet. Two seeded sellers expose distinct listing prices
+and payees; autonomous purchases of both feeds settled in HBAR, wrote HCS
+receipts, attributed the x402 ledger rows to seller/listing, and anchored
+`trade_settled` market events. The public `/exchange` surface is implemented
+and browser-smoke-tested. Continuity eligibility and a purchase against the
+deployed remote instance remain open submission items.
 
 ## UI/UX polish backlog (post-hackathon)
 

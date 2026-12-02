@@ -24,7 +24,19 @@ import {
   buildPaymentRequired,
 } from '../src/services/x402/payment-requirements.js';
 import { SCHEME, NETWORK, hbarToTinybar, hashscanTxUrl } from '../src/services/x402/types.js';
-import { decodeSignedTransfer } from '../src/services/x402/hedera-facilitator.js';
+import {
+  createHederaFacilitator,
+  decodeSignedTransfer,
+} from '../src/services/x402/hedera-facilitator.js';
+import { isReferenceSettled } from '../src/services/x402/payments-store.js';
+import {
+  AccountId,
+  Client,
+  Hbar,
+  PrivateKey,
+  TransactionId,
+  TransferTransaction,
+} from '@hashgraph/sdk';
 
 vi.mock('../src/services/x402/payments-store.js', () => ({
   isReferenceSettled: vi.fn().mockResolvedValue(false),
@@ -160,5 +172,108 @@ describe('decodeSignedTransfer', () => {
     });
     expect('error' in result).toBe(true);
     if ('error' in result) expect(result.error).toBe('invalid_transaction');
+  });
+});
+
+describe('HederaFacilitator.verify payment correctness gates', () => {
+  const facilitator = createHederaFacilitator({
+    network: 'testnet',
+    operatorId: MERCHANT_ID,
+    operatorKey: 'unused-for-verify',
+    operatorKeyType: 'ecdsa',
+    topicId: '0.0.1',
+  });
+  const payerKey = PrivateKey.generateECDSA();
+  const payerId = AccountId.fromString('0.0.3333');
+
+  async function signedTransfer(input: { amount: number; payee: string; memo: string }) {
+    const client = Client.forTestnet();
+    client.setOperator(payerId, payerKey);
+    const tx = new TransferTransaction()
+      .setTransactionId(TransactionId.generate(payerId))
+      .addHbarTransfer(payerId, Hbar.fromTinybars(-input.amount))
+      .addHbarTransfer(AccountId.fromString(input.payee), Hbar.fromTinybars(input.amount))
+      .setTransactionMemo(input.memo);
+    await tx.freezeWith(client);
+    await tx.sign(payerKey);
+    const signedHex = Buffer.from(await tx.toBytesAsync()).toString('hex');
+    client.close();
+    return {
+      x402Version: 2,
+      accepted: {},
+      payload: {
+        signedTransaction: signedHex,
+        transactionId: tx.transactionId?.toString() ?? '',
+        payer: payerId.toString(),
+      },
+    } as PaymentPayload;
+  }
+
+  function requirements(payee = MERCHANT_ID, amount = AMOUNT_TINYBAR, ref = 'verify-ref') {
+    return {
+      scheme: SCHEME,
+      network: NETWORK,
+      asset: 'HBAR',
+      amount,
+      payTo: payee,
+      maxTimeoutSeconds: 120,
+      extra: { paymentReference: ref },
+    } as never;
+  }
+
+  it('accepts a transfer with the exact required amount, payee, and memo', async () => {
+    vi.mocked(isReferenceSettled).mockResolvedValueOnce(false);
+    const payload = await signedTransfer({
+      amount: Number(AMOUNT_TINYBAR),
+      payee: MERCHANT_ID,
+      memo: 'verify-ref',
+    });
+    const result = await facilitator.verify(payload, requirements());
+    expect(result.isValid).toBe(true);
+  });
+
+  it('rejects an underpayment before settlement', async () => {
+    const payload = await signedTransfer({
+      amount: Number(AMOUNT_TINYBAR) - 1,
+      payee: MERCHANT_ID,
+      memo: 'verify-ref',
+    });
+    const result = await facilitator.verify(payload, requirements());
+    expect(result.isValid).toBe(false);
+    expect(result.invalidReason).toBe('insufficient_amount');
+  });
+
+  it('rejects a payment credited to a different seller/payee', async () => {
+    const payload = await signedTransfer({
+      amount: Number(AMOUNT_TINYBAR),
+      payee: '0.0.9999',
+      memo: 'verify-ref',
+    });
+    const result = await facilitator.verify(payload, requirements());
+    expect(result.isValid).toBe(false);
+    expect(result.invalidReason).toBe('insufficient_amount');
+  });
+
+  it('rejects a memo/paymentReference mismatch', async () => {
+    const payload = await signedTransfer({
+      amount: Number(AMOUNT_TINYBAR),
+      payee: MERCHANT_ID,
+      memo: 'different-ref',
+    });
+    const result = await facilitator.verify(payload, requirements());
+    expect(result.isValid).toBe(false);
+    expect(result.invalidReason).toBe('memo_mismatch');
+  });
+
+  it('rejects replayed payment references', async () => {
+    vi.mocked(isReferenceSettled).mockResolvedValueOnce(true);
+    const payload = await signedTransfer({
+      amount: Number(AMOUNT_TINYBAR),
+      payee: MERCHANT_ID,
+      memo: 'verify-ref',
+    });
+    const result = await facilitator.verify(payload, requirements());
+    expect(result.isValid).toBe(false);
+    expect(result.invalidReason).toBe('replay');
   });
 });

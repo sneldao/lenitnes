@@ -37,9 +37,10 @@ export function buildRequirements(
   cfg: RequirementsConfig,
 ): ExactHederaRequirements {
   const paymentReference = randomUUID();
-  const amount = hbarToTinybar(price.priceHbar).toString();
+  const amount = price.amountTinybar ?? hbarToTinybar(price.priceHbar).toString();
   const extra: ExactHederaExtra = {
     paymentReference,
+    resource: price.resource,
     description: price.description,
     mimeType: price.mimeType,
     outputSchema: price.outputSchema,

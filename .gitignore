@@ -47,6 +47,9 @@ secrets/
 # x402 payer wallet (generated locally by scripts/x402-setup-payer.ts)
 .x402-payer.json
 apps/api/.x402-payer.json
+apps/api/.market-seed-keys.json
+.x402-market-sellers.json
+apps/api/.x402-market-sellers.json
 
 # ──────────────────────────────────────────────────────────────────
 # Logs

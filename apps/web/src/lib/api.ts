@@ -627,6 +627,74 @@ export interface AdminStatusResponse {
   treasury: { activeWallets: number; defaultChain: string; defaultMode: string };
 }
 
+// ── Agentic market ────────────────────────────────────────────
+
+export interface MarketSeller {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  payeeAccountId: string;
+  hcsTopicId: string | null;
+  homepageUrl: string | null;
+  metadata: Record<string, unknown>;
+  signalCount?: number;
+  firstSignalAt?: string | null;
+  lastSignalAt?: string | null;
+  tradeCount?: number;
+  settledTradeCount?: number;
+  volumeTinybar?: string;
+  volumeHbar?: string;
+}
+
+export interface MarketListing {
+  id: string;
+  sellerId: string;
+  slug: string;
+  title: string;
+  description: string;
+  priceTinybar: string;
+  priceHbar: string;
+  asset: string;
+  mimeType: string;
+  outputSchema: Record<string, unknown>;
+  active: boolean;
+  sellerSlug?: string;
+  sellerName?: string;
+  sellerPayeeAccountId?: string;
+}
+
+export interface MarketEvent {
+  id: string;
+  eventType: string;
+  sellerSlug?: string | null;
+  listingSlug?: string | null;
+  paymentReference?: string | null;
+  hcsStatus: 'pending' | 'anchored' | 'failed' | 'skipped';
+  hcsTxId: string | null;
+  hcsError: string | null;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface MarketSellerProfile {
+  seller: MarketSeller;
+  listings: MarketListing[];
+  reputation: {
+    marketplaceFacts: {
+      signalCount: number;
+      firstSignalAt: string | null;
+      lastSignalAt: string | null;
+      tradeCount: number;
+      settledTradeCount: number;
+      volumeTinybar: string;
+      volumeHbar: string;
+    };
+    adjudicatedPerformance: Record<string, unknown>;
+  };
+  recentEvents: MarketEvent[];
+}
+
 // ── Public client ─────────────────────────────────────────────
 
 export const api = {
@@ -718,6 +786,12 @@ export const api = {
   getPrices: () => reqCamel<PricesSnapshot>(`/prices`),
 
   listReasoning: (limit = 40) => reqCamel<ReasoningFeedResponse>(`/reasoning?limit=${limit}`),
+
+  listMarketSellers: () => reqCamel<MarketSeller[]>('/market/sellers'),
+  getMarketSeller: (slug: string) =>
+    reqCamel<MarketSellerProfile>(`/market/sellers/${encodeURIComponent(slug)}`),
+  listMarketListings: () => reqCamel<MarketListing[]>('/market/listings'),
+  listMarketEvents: (limit = 50) => reqCamel<MarketEvent[]>(`/market/events?limit=${limit}`),
 };
 
 // Backwards-compatible re-exports for old callers that imported
