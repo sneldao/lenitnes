@@ -109,10 +109,9 @@ cp .env.example .env
 # 3. Migrate + seed
 createdb lenitnes
 psql -d lenitnes -f db/schema.sql
-for f in db/migrations/*.sql; do psql -d lenitnes -f "$f"; done
-# positions.sql creates the positions table the scorecard/portfolio queries
-# need; the watchlist seeds set up the monitors both verticals scan.
+# Create positions before migrations that alter it (starting with 005).
 psql -d lenitnes -f db/seed/positions.sql
+for f in db/migrations/*.sql; do psql -d lenitnes -f "$f"; done
 psql -d lenitnes -f db/seed/watchlist.sql
 psql -d lenitnes -f db/seed/watchlist_science.sql
 psql -d lenitnes -f db/seed/treasury_wallets.sql
