@@ -106,6 +106,47 @@ describe('verifyAccess decision order', () => {
     });
   });
 
+  it(
+    'fresh serial waits past the pre-mint max (no stale-serial replay)',
+    { timeout: 30_000 },
+    async () => {
+      const { pollFreshSerial, assertTreasuryOwns } =
+        await import('../src/services/market-access.js');
+      // Mirror lags: first polls still show only the already-issued serial 1.
+      const bodies = [
+        { nfts: [{ serial_number: 1 }] },
+        { nfts: [{ serial_number: 1 }] },
+        { nfts: [{ serial_number: 2 }] },
+      ];
+      let calls = 0;
+      const origFetch = globalThis.fetch;
+      (globalThis as Record<string, unknown>).fetch = async () =>
+        ({
+          ok: true,
+          json: async () => bodies[Math.min(calls++, bodies.length - 1)],
+        }) as Response;
+      try {
+        await expect(pollFreshSerial('0.0.1', '0.0.1@1', 1)).resolves.toBe(2);
+        expect(calls).toBeGreaterThanOrEqual(3);
+      } finally {
+        globalThis.fetch = origFetch;
+      }
+      // Fail closed when treasury does not own the serial.
+      (globalThis as Record<string, unknown>).fetch = async () =>
+        ({
+          ok: true,
+          json: async () => ({ account_id: '0.0.999', deleted: false }),
+        }) as Response;
+      try {
+        await expect(assertTreasuryOwns('0.0.1', 2)).rejects.toThrow(
+          /treasury_does_not_own_serial_2/,
+        );
+      } finally {
+        globalThis.fetch = origFetch;
+      }
+    },
+  );
+
   it('repeated payment references must not mint twice (grant keyed by reference)', () => {
     const seen = new Set<string>();
     const issue = (ref: string) => {

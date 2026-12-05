@@ -219,9 +219,13 @@ export async function issueAccessGrant(input: {
     });
     const mintTxId = extractTxId(mintResult);
     if (!mintTxId) throw new Error(`mint_failed:${mintResult.slice(0, 200)}`);
-    // Serial: read the freshest NFT of this collection owned by treasury.
-    const serial = await pollFreshSerial(input.tokenId, mintTxId);
+    // Serial: wait for a serial NEWER than the pre-mint max (mirror lags;
+    // returning the newest immediately replays an already-issued serial on
+    // reused collections). Then confirm treasury still owns it pre-transfer.
+    const prevMax = (await newestSerial(input.tokenId)) ?? 0;
+    const serial = await pollFreshSerial(input.tokenId, mintTxId, prevMax);
     if (!serial) throw new Error('mint_no_serial');
+    await assertTreasuryOwns(input.tokenId, serial);
 
     const transferResult = await runTokenTool('transfer_non_fungible_token_tool', {
       tokenId: input.tokenId,
@@ -249,24 +253,51 @@ export async function issueAccessGrant(input: {
   }
 }
 
-/** Find the serial minted by mintTxId: scan collection NFTs newest-first via mirror. */
-async function pollFreshSerial(tokenId: string, _mintTxId: string): Promise<number | null> {
-  const base = (config.marketAccess.mirrorUrl ?? 'https://testnet.mirrornode.hedera.com').replace(
+function mirrorBase(): string {
+  return (config.marketAccess.mirrorUrl ?? 'https://testnet.mirrornode.hedera.com').replace(
     /\/$/,
     '',
   );
+}
+
+export async function newestSerial(tokenId: string): Promise<number | null> {
+  const res = await fetch(`${mirrorBase()}/api/v1/tokens/${tokenId}/nfts?order=desc&limit=1`);
+  if (!res.ok) throw new Error(`mirror ${res.status}`);
+  const body = (await res.json()) as { nfts?: Array<{ serial_number: number }> };
+  return body.nfts?.[0]?.serial_number ?? null;
+}
+
+/** Wait for the serial minted by mintTxId: first serial strictly above prevMax. */
+export async function pollFreshSerial(
+  tokenId: string,
+  mintTxId: string,
+  prevMax: number,
+): Promise<number | null> {
   for (let attempt = 0; attempt < 12; attempt++) {
     try {
-      const res = await fetch(`${base}/api/v1/tokens/${tokenId}/nfts?order=desc&limit=5`);
-      if (!res.ok) throw new Error(`mirror ${res.status}`);
-      const body = (await res.json()) as { nfts?: Array<{ serial_number: number }> };
-      if (body.nfts?.length) return body.nfts[0].serial_number;
+      const serial = await newestSerial(tokenId);
+      if (serial != null && serial > prevMax) {
+        logger.info({ tokenId, mintTxId, serial, attempt }, 'fresh access serial indexed');
+        return serial;
+      }
     } catch (err) {
       logger.warn({ err, attempt }, 'mirror serial poll failed');
     }
     await new Promise((r) => setTimeout(r, 5_000));
   }
   return null;
+}
+
+/** Fail closed: never attempt a transfer the treasury does not own. */
+export async function assertTreasuryOwns(tokenId: string, serial: number): Promise<void> {
+  const treasury = config.hedera.operatorId;
+  const res = await fetch(`${mirrorBase()}/api/v1/tokens/${tokenId}/nfts/${serial}`);
+  if (!res.ok) throw new Error(`mirror nft ${res.status}`);
+  const body = (await res.json()) as { account_id?: string; deleted?: boolean };
+  if (body.deleted) throw new Error(`serial_${serial}_deleted`);
+  if (treasury && body.account_id !== treasury) {
+    throw new Error(`treasury_does_not_own_serial_${serial}`);
+  }
 }
 
 /** Fail-closed verification: grant issued + unexpired + mirror says requester owns it. */
