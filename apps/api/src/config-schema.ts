@@ -253,6 +253,22 @@ export const envSchema = z
     // HBAR to fund a freshly-generated payer account (setup script).
     X402_PAYER_FUND_HBAR: floatFromString().default(20),
 
+    // ── Agentic Markets in-window: HTS access + challenge staking ──
+    // Master switch for HTS access-credential issuance on paid listings.
+    MARKET_ACCESS_ENABLED: z
+      .string()
+      .optional()
+      .transform((v) => v === 'true'),
+    // Mirror-node base for NFT ownership verification.
+    MARKET_ACCESS_MIRROR_URL: z.string().url().default('https://testnet.mirrornode.hedera.com'),
+    // JSON-RPC relay for read-only contract views (writes go direct HAPI).
+    HEDERA_EVM_RPC_URL: z.string().url().default('https://testnet.hashio.io/api'),
+    // Deployed SignalChallengeMarket references (set after deploy).
+    CHALLENGE_CONTRACT_ID: z.string().optional().default(''),
+    CHALLENGE_CONTRACT_ADDRESS: evmAddress.default(''),
+    CHALLENGE_MIN_STAKE_TINYBAR: intFromString(1).default(100_000),
+    CHALLENGE_RESOLVER_ACCOUNT_ID: z.string().optional().default(''),
+
     // ── EVM / per-chain ──
     ARBITRUM_CHAIN_ID: intFromString().default(421614),
     ARBITRUM_RPC_URL: z.string().url().default('https://sepolia-rollup.arbitrum.io/rpc'),

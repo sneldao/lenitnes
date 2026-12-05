@@ -50,6 +50,8 @@ apps/api/.x402-payer.json
 apps/api/.market-seed-keys.json
 .x402-market-sellers.json
 apps/api/.x402-market-sellers.json
+apps/.x402-market-buyer.json
+apps/api/.x402-market-buyer.json
 
 # ──────────────────────────────────────────────────────────────────
 # Logs

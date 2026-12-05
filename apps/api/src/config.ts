@@ -74,6 +74,17 @@ export const config = {
     publicBaseUrl: env.X402_PUBLIC_BASE_URL,
   },
 
+  // Agentic Markets in-window: HTS access credentials + challenge staking.
+  marketAccess: {
+    enabled: env.MARKET_ACCESS_ENABLED ?? false,
+    mirrorUrl: env.MARKET_ACCESS_MIRROR_URL,
+    evmRpcUrl: env.HEDERA_EVM_RPC_URL,
+    contractId: env.CHALLENGE_CONTRACT_ID,
+    contractAddress: env.CHALLENGE_CONTRACT_ADDRESS,
+    minStakeTinybar: env.CHALLENGE_MIN_STAKE_TINYBAR,
+    resolverAccountId: env.CHALLENGE_RESOLVER_ACCOUNT_ID || env.HEDERA_OPERATOR_ID,
+  },
+
   tinyfish: {
     apiKey: env.TINYFISH_API_KEY,
     enabled: env.TINYFISH_ENABLED ?? false,

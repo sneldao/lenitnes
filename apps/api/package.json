@@ -19,6 +19,11 @@
     "x402:setup-market-sellers": "tsx scripts/x402-setup-market-sellers.ts",
     "x402:agent": "tsx scripts/x402-agent-payer.ts",
     "x402:market-demo": "tsx scripts/x402-agent-payer.ts /market/listings/market-signals-feed/feed",
+    "challenge:compile": "tsx scripts/challenge-compile.ts",
+    "challenge:deploy": "tsx scripts/challenge-deploy.ts",
+    "challenge:demo": "tsx scripts/challenge-demo.ts",
+    "market:setup-buyer": "tsx scripts/market-setup-buyer.ts",
+    "market:orchestrator": "tsx scripts/x402-market-orchestrator.ts",
     "collect:oss-adoption": "tsx scripts/collect-oss-adoption.ts",
     "curves:oss-adoption": "tsx scripts/build-oss-adoption-curves.ts",
     "overlay:oss-adoption": "tsx scripts/analyze-oss-adoption.ts",
@@ -61,6 +66,7 @@
     "@types/node-cron": "^3.0.11",
     "@types/pg": "^8.11.6",
     "pino-pretty": "^13.1.3",
+    "solc": "^0.8.30",
     "tsx": "^4.16.0",
     "typescript": "^5.5.0"
   }
