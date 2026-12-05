@@ -71,9 +71,10 @@ notes + one happy-path contract unless the core market lands early.
   functionality.
 - **Required in-window increment:** continuity judging still requires
   substantive new features developed during the event. The selected
-  implementation plan is HTS access credentials + an autonomous
-  reputation-aware buyer + challenge staking; see
-  `docs/AGENTIC_MARKETS_WINDOW_PLAN.md`.
+  implementation (HTS access credentials + autonomous reputation-aware
+  buyer + challenge staking) was built Dec 5 during the window; see
+  `docs/AGENTIC_MARKETS_WINDOW_PLAN.md` (plan) and the evidence checklist
+  below (proof).
 - **Reused (documented):** x402 `exact-hedera` facilitator,
   proof-hedera anchoring, scorecard/verdict machinery, web shell.
 - **AI usage:** per ETHGlobal rules, document which files were
@@ -239,10 +240,18 @@ honest and the submission still stands.
 - [x] Local autonomous purchase proof — both seeded listings settled on Hedera
       testnet to distinct seller payees and wrote HCS receipts/market events
 - [x] Deployed testnet purchase proof — public deployed instance at
-      `https://lenitnes.persidian.com` settled the market feed purchase
-- [ ] In-window HTS access credentials — not started before the official window
-- [ ] In-window autonomous reputation-aware buyer — not started before the official window
-- [ ] In-window challenge staking contract path — not started before the official window
+      `https://lenitnes.persidian.com` settled the market feed purchase- [x] In-window HTS access credentials — built Dec 5 during the window:
+      `market-access.ts` (agent-kit create/mint/transfer), `hedera-mirror.ts`
+      fail-closed verification, `GET /market/listings/:slug/access-feed`,
+      post-settlement issuance hook with retryable `access_granted/failed` events
+- [x] In-window autonomous reputation-aware buyer — built Dec 5:
+      `scripts/x402-market-orchestrator.ts` (discover → deterministic score →
+      hard budget → associate → pay → verify → reuse → manifest) plus
+      `POST /market/manifests` HCS-anchored `buyer_manifest` events
+- [x] In-window challenge staking contract path — built Dec 5:
+      `contracts/SignalChallengeMarket.sol` (solc 0.8.30, cancun), deployed to
+      testnet `0.0.11752940` (`0xE36220c4B5d85317e8b68CDae34ffdC427D02Dd6`),
+      full create/stake×2/resolve/claim cycle proven with pull-payout math mirror tests
 - [ ] Submission: repo link, 2–4 min video (own voice, ≥720p, no AI
       VO), partner-prize justification citing agent-kit PR #968
 
@@ -278,7 +287,33 @@ any active listing without seller-specific code.
 
 ### Demo evidence checklist
 
-Local proof completed on Hedera testnet:
+In-window proof (built and settled Dec 5, during the hacking window):
+
+- Challenge contract: `0.0.11752940` / `0xE36220c4B5d85317e8b68CDae34ffdC427D02Dd6`
+  - `createMarket`: https://hashscan.io/testnet/transaction/0.0.9137770@1796511402.954808198
+  - `backYes` 0.5 HBAR (buyer `0.0.11752965`): https://hashscan.io/testnet/transaction/0.0.11752965@1796511404.158483656
+  - `backNo` 0.5 HBAR (operator `0.0.9137770`): https://hashscan.io/testnet/transaction/0.0.9137770@1796511405.369831534
+  - `resolve` (YES, evidence hash anchored): https://hashscan.io/testnet/transaction/0.0.9137770@1796511596.311274753
+  - winner `claim`: https://hashscan.io/testnet/transaction/0.0.11752965@1796511596.341924386
+  - challenge detail with contract pools + outcome: `GET /market/challenges/9e5061dc-50b9-4987-b5f2-2dd10bbc4dd3`
+- HTS access collections (agent-kit, operator-custodied demo keys):
+  - markets collection `0.0.11753033`: create https://hashscan.io/testnet/transaction/0.0.9137770@1796511288.912776074
+  - research collection `0.0.11753034`: create https://hashscan.io/testnet/transaction/0.0.9137770@1796511293.919905974
+- Autonomous buyer run (budget 1 HBAR, selected `lenitnes-markets`, score 75.0):
+  - association: `0.0.11752965@1796511321.979094345`
+  - HBAR transfer 0.1 HBAR: https://hashscan.io/testnet/transaction/0.0.11752965@1796511323.431691116
+  - HCS receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796511322.225580059
+  - NFT `0.0.11753033` serial 1 owned by buyer, `access-feed` reuse 200 without second payment
+  - manifest: `docs/evidence/buyer-manifest-local-2026-12-05.json`; `buyer_manifest` event anchored
+- API test suite: 54 files / 394 tests passed (incl. 22 new in-window tests).
+  Typecheck (API + web) passed. ESLint: 0 errors. Web production build passed;
+  `/exchange` + seller profile returned 200 against that build.
+- Direct-HAPI payable contract calls were fee-rejected by testnet on this
+  build path; deploy + stakes + resolve/claim executed through the documented
+  JSON-RPC fallback (operator `0x278843623000084ff7e983b419BB296C989C708e` has a
+  key-derived alias). Contract reads are served via `eth_call` on the same relay.
+
+Pre-window thin-slice proof (continuity context, Dec 2) completed on Hedera testnet:
 
 - `lenitnes-markets` payee `0.0.11699784`; `lenitnes-research` payee
   `0.0.11699785`

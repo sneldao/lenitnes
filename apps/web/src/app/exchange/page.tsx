@@ -2,8 +2,22 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, Store, ShieldCheck, ReceiptText, RadioTower } from 'lucide-react';
-import { api, type MarketEvent, type MarketListing, type MarketSeller } from '@/lib/api';
+import {
+  ArrowUpRight,
+  Store,
+  ShieldCheck,
+  ReceiptText,
+  RadioTower,
+  KeyRound,
+  Scale,
+} from 'lucide-react';
+import {
+  api,
+  type MarketChallenge,
+  type MarketEvent,
+  type MarketListing,
+  type MarketSeller,
+} from '@/lib/api';
 import { PageLoader, PageError } from '@/components/ui/page-states';
 
 function hashscanTx(txId: string | null | undefined) {
@@ -55,6 +69,7 @@ function SellerCard({ seller }: { seller: MarketSeller }) {
 
 function ListingCard({ listing }: { listing: MarketListing }) {
   const challengePath = `/market/listings/${listing.slug}/feed`;
+  const accessEnabled = (listing.accessDurationSeconds ?? 0) > 0;
   return (
     <div className="rounded-xl border border-edge/40 bg-panel/30 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -69,6 +84,12 @@ function ListingCard({ listing }: { listing: MarketListing }) {
         </div>
       </div>
       <p className="mt-3 text-sm text-slate-400">{listing.description}</p>
+      {accessEnabled && (
+        <div className="mt-3 flex items-center gap-2 rounded-lg border border-signal/30 bg-signal/10 px-3 py-2 font-mono text-[11px] text-signal">
+          <KeyRound className="h-3.5 w-3.5" />
+          HTS access pass included · token {listing.accessTokenId ?? 'issuing…'}
+        </div>
+      )}
       <div className="mt-4 space-y-2 font-mono text-[11px] text-slate-500">
         <div className="flex justify-between gap-3">
           <span>payee</span>
@@ -113,6 +134,54 @@ function EventRow({ event }: { event: MarketEvent }) {
           </a>
         )}
       </div>
+    </div>
+  );
+}
+
+function ChallengesSection() {
+  const challenges = useQuery({
+    queryKey: ['market-challenges'],
+    queryFn: () => api.listMarketChallenges(),
+  });
+  if (challenges.isLoading) return <PageLoader label="loading challenges" />;
+  if (challenges.error)
+    return <p className="text-sm text-slate-500">Challenge markets unavailable.</p>;
+  if ((challenges.data ?? []).length === 0)
+    return <p className="text-sm text-slate-500">No challengeable claims yet.</p>;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {(challenges.data ?? []).map((c: MarketChallenge) => (
+        <div key={c.id} className="rounded-xl border border-edge/40 bg-panel/30 p-5">
+          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-slate-500">
+            <Scale className="h-3.5 w-3.5" /> challenge · {c.status}
+            {c.outcome && <span className="text-signal">· {c.outcome}</span>}
+          </div>
+          <p className="mt-2 text-sm font-medium text-slate-100">{c.statement}</p>
+          <div className="mt-3 space-y-1 font-mono text-[11px] text-slate-500">
+            <div className="flex justify-between gap-3">
+              <span>claim</span>
+              <span className="truncate text-slate-300">{c.claimHash.slice(0, 18)}…</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span>close</span>
+              <span className="text-slate-300">{new Date(c.closeTime).toLocaleString()}</span>
+            </div>
+            {c.contractId && (
+              <div className="flex justify-between gap-3">
+                <span>contract</span>
+                <a
+                  href={`https://hashscan.io/testnet/contract/${c.contractId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent hover:underline"
+                >
+                  {c.contractId} ↗
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -186,6 +255,13 @@ export default function ExchangePage() {
             <ListingCard key={listing.id} listing={listing} />
           ))}
         </div>
+      </section>
+
+      <section>
+        <h2 className="mb-4 font-mono text-xs uppercase tracking-widest text-slate-500">
+          Challenge markets · stake HBAR on seller claims
+        </h2>
+        <ChallengesSection />
       </section>
 
       <section className="rounded-xl border border-edge/40 bg-panel/30 p-5">

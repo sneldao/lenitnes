@@ -105,7 +105,12 @@ export default function MarketSellerPage() {
                 </span>
               </div>
               <p className="mt-2 text-sm text-slate-400">{listing.description}</p>
-              <div className="mt-4 font-mono text-[11px] text-slate-500">
+              {(listing.accessDurationSeconds ?? 0) > 0 && (
+                <div className="mt-3 font-mono text-[11px] text-signal">
+                  HTS access pass · {listing.accessTokenId ?? 'issuing…'} · reuse via /access-feed
+                </div>
+              )}
+              <div className="mt-2 font-mono text-[11px] text-slate-500">
                 GET /market/listings/{listing.slug}/feed
               </div>
             </div>

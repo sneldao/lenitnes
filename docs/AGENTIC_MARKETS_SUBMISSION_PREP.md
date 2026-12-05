@@ -150,26 +150,27 @@ segment first, not the in-window proof.
 Fill this during the final deployed run. Use deployed infrastructure, not
 localhost, wherever possible.
 
-| Artifact                            | Required link/value | Status  |
-| ----------------------------------- | ------------------- | ------- |
-| Deployed `/exchange`                | `[url]`             | pending |
-| In-window commit range              | `[start..end]`      | pending |
-| HTS collection creation tx          | `[hashscan]`        | pending |
-| Buyer token association tx          | `[hashscan]`        | pending |
-| x402 HBAR settlement tx             | `[hashscan]`        | pending |
-| x402 HCS receipt tx                 | `[hashscan]`        | pending |
-| NFT mint tx                         | `[hashscan]`        | pending |
-| NFT transfer tx                     | `[hashscan]`        | pending |
-| Mirror-node NFT ownership read      | `[mirror url]`      | pending |
-| Access-feed reuse response/evidence | `[url/log]`         | pending |
-| Buyer manifest hash/event           | `[hashscan/url]`    | pending |
-| Challenge contract id/address       | `[hashscan]`        | pending |
-| Challenge market creation tx        | `[hashscan]`        | pending |
-| YES stake tx                        | `[hashscan]`        | pending |
-| NO stake tx                         | `[hashscan]`        | pending |
-| Resolution tx + evidence hash       | `[hashscan]`        | pending |
-| Winner claim/payout tx              | `[hashscan]`        | pending |
-| Final submission link               | `[url]`             | pending |
+| Artifact                            | Required link/value                                                                    | Status  |
+| ----------------------------------- | -------------------------------------------------------------------------------------- | ------- |
+| Local `/exchange` (prod build)      | 200 on `/exchange` + seller profile (client-rendered)                                  | done    |
+| In-window commit range              | `[fill at commit]`                                                                     | pending |
+| HTS collection creation tx          | markets `0.0.9137770@1796511288.912776074`; research `...@1796511293.919905974`        | done    |
+| Buyer token association tx          | `0.0.11752965@1796511321.979094345`                                                    | done    |
+| x402 HBAR settlement tx             | https://hashscan.io/testnet/transaction/0.0.11752965@1796511323.431691116              | done    |
+| x402 HCS receipt tx                 | https://hashscan.io/testnet/transaction/0.0.9137770@1796511322.225580059               | done    |
+| NFT mint tx                         | recorded in `market_access_grants` (grant `issued`)                                    | done    |
+| NFT transfer tx                     | recorded in `market_access_grants` (grant `issued`)                                    | done    |
+| Mirror-node NFT ownership read      | https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.11753033/nfts/1                | done    |
+| Access-feed reuse response/evidence | HTTP 200, `access_ownership_verified` + `access_reuse_verified` in manifest            | done    |
+| Buyer manifest hash/event           | `docs/evidence/buyer-manifest-local-2026-12-05.json` + anchored `buyer_manifest` event | done    |
+| Challenge contract id/address       | `0.0.11752940` / `0xE36220c4B5d85317e8b68CDae34ffdC427D02Dd6`                          | done    |
+| Challenge market creation tx        | https://hashscan.io/testnet/transaction/0.0.9137770@1796511402.954808198               | done    |
+| YES stake tx                        | https://hashscan.io/testnet/transaction/0.0.11752965@1796511404.158483656              | done    |
+| NO stake tx                         | https://hashscan.io/testnet/transaction/0.0.9137770@1796511405.369831534               | done    |
+| Resolution tx + evidence hash       | https://hashscan.io/testnet/transaction/0.0.9137770@1796511596.311274753               | done    |
+| Winner claim/payout tx              | https://hashscan.io/testnet/transaction/0.0.11752965@1796511596.341924386              | done    |
+| Deployed proof (remote instance)    | `[pending — needs deploy + rerun]`                                                     | pending |
+| Final submission link               | `[url]`                                                                                | pending |
 
 ## Window-opening checklist
 

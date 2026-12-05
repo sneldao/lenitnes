@@ -662,6 +662,47 @@ export interface MarketListing {
   sellerSlug?: string;
   sellerName?: string;
   sellerPayeeAccountId?: string;
+  accessDurationSeconds?: number;
+  accessTokenId?: string | null;
+  accessTokenCreatedTxId?: string | null;
+}
+
+export interface MarketChallenge {
+  id: string;
+  sellerId?: string | null;
+  listingId?: string | null;
+  claimHash: string;
+  statement: string;
+  resolutionCriteria: Record<string, unknown>;
+  closeTime: string;
+  resolutionDeadline: string;
+  contractId?: string | null;
+  contractAddress?: string | null;
+  status: string;
+  outcome?: string | null;
+}
+
+export interface MarketChallengeDetail {
+  challenge: MarketChallenge;
+  chain: {
+    exists: boolean;
+    closeTime: number;
+    resolutionDeadline: number;
+    yesPool: string;
+    noPool: string;
+    outcome: number;
+    evidenceHash: string;
+    resolver: string;
+  } | null;
+  positions: Array<{
+    id: string;
+    participantAccountId: string;
+    side: string;
+    amountTinybar: string;
+    stakeTxId: string | null;
+    status: string;
+  }>;
+  chainNote: string;
 }
 
 export interface MarketEvent {
@@ -792,6 +833,12 @@ export const api = {
     reqCamel<MarketSellerProfile>(`/market/sellers/${encodeURIComponent(slug)}`),
   listMarketListings: () => reqCamel<MarketListing[]>('/market/listings'),
   listMarketEvents: (limit = 50) => reqCamel<MarketEvent[]>(`/market/events?limit=${limit}`),
+  listMarketChallenges: (status?: string) =>
+    reqCamel<MarketChallenge[]>(
+      `/market/challenges${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+    ),
+  getMarketChallenge: (id: string) =>
+    reqCamel<MarketChallengeDetail>(`/market/challenges/${encodeURIComponent(id)}`),
 };
 
 // Backwards-compatible re-exports for old callers that imported
