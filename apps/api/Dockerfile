@@ -13,6 +13,9 @@ COPY packages/types/src ./packages/types/src/
 # Husky git hooks are irrelevant in Docker; drop the prepare hook before install.
 # Plain `npm ci` (no --workspaces) installs the FULL tree, including the root
 # package's own dependencies (pg, node-cron) which --workspaces would skip.
+# Pin npm 11: package-lock.json is maintained with npm 11, whose peer/optional
+# resolution records entries npm 10's `ci` validation rejects as missing.
+RUN npm install -g npm@11
 RUN npm pkg delete scripts.prepare
 RUN npm ci
 

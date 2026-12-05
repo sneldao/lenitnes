@@ -11,6 +11,8 @@ COPY packages/types/tsconfig.json ./packages/types/
 COPY packages/types/src ./packages/types/src/
 
 # Husky git hooks are irrelevant in Docker; drop the prepare hook before install.
+# Pin npm 11 to match the lockfile's peer/optional resolution (see api Dockerfile).
+RUN npm install -g npm@11
 RUN npm pkg delete scripts.prepare
 RUN npm ci
 
