@@ -69,6 +69,50 @@ export const patchMarketListingSchema = z
       }),
   );
 
+export const enableListingAccessSchema = z.object({
+  accessDurationSeconds: z
+    .number()
+    .int()
+    .min(3600)
+    .max(365 * 24 * 3600),
+});
+
+export const accessFeedQuerySchema = z.object({
+  accountId: hederaAccountSchema,
+  serial: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
+});
+
+export const createMarketChallengeSchema = z.object({
+  sellerSignalId: z.string().uuid(),
+  statement: z.string().min(10).max(500),
+  resolutionCriteria: z.record(z.string(), z.unknown()),
+  closeTime: z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'closeTime must be ISO'),
+  resolutionDeadline: z
+    .string()
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'resolutionDeadline must be ISO'),
+});
+
+export const recordChallengePositionSchema = z.object({
+  participantAccountId: hederaAccountSchema,
+  participantEvmAddress: z
+    .string()
+    .regex(/^0x[0-9a-fA-F]{40}$/)
+    .nullish(),
+  side: z.enum(['yes', 'no']),
+  amountTinybar: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
+  stakeTxId: z.string().min(3).max(200),
+});
+
+export const buyerManifestSchema = z.object({
+  manifest: z.record(z.string(), z.unknown()),
+});
+
+export const claimChallengePositionSchema = z.object({
+  payoutAmountTinybar: z.union([z.number().int(), z.string().regex(/^\d+$/)]).optional(),
+  payoutTxId: z.string().min(3).max(200).optional(),
+  status: z.enum(['claimed', 'refunded', 'failed']).optional(),
+});
+
 export const createMarketSignalSchema = z
   .object({
     listingId: z.string().uuid().optional(),

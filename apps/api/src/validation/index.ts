@@ -8,4 +8,10 @@ export {
   createMarketListingSchema,
   patchMarketListingSchema,
   createMarketSignalSchema,
+  enableListingAccessSchema,
+  accessFeedQuerySchema,
+  createMarketChallengeSchema,
+  recordChallengePositionSchema,
+  claimChallengePositionSchema,
+  buyerManifestSchema,
 } from './market.schema.js';

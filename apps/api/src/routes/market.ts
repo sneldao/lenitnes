@@ -6,6 +6,11 @@ import {
   createMarketListingSchema,
   patchMarketListingSchema,
   createMarketSignalSchema,
+  enableListingAccessSchema,
+  createMarketChallengeSchema,
+  recordChallengePositionSchema,
+  claimChallengePositionSchema,
+  buyerManifestSchema,
 } from '../validation/index.js';
 import {
   createSeller,
@@ -24,6 +29,7 @@ import {
   listMarketEventsForSeller,
   notarizeMarketEvent,
   recordTradeSettlement,
+  recordMarketEvent,
   hbarToTinybarExact,
   tinybarToHbarString,
   type MarketSellerRow,
@@ -32,6 +38,22 @@ import {
 import { x402DynamicPayment } from '../middleware/x402.js';
 import * as scorecard from '../services/scorecard.js';
 import { logger } from '../logger.js';
+import {
+  ensureAccessCollection,
+  issueAccessGrant,
+  verifyAccess,
+  isAccessConfigured,
+  getGrantByReference,
+} from '../services/market-access.js';
+import {
+  createChallenge,
+  listChallenges,
+  getChallenge,
+  recordPosition,
+  markPositionClaimed,
+  readMarketState,
+} from '../services/market-challenges.js';
+import { query } from '../db/pool.js';
 
 export const marketRouter = Router();
 
@@ -298,8 +320,9 @@ marketRouter.get(
   x402DynamicPayment(resolveListingPrice, async ({ req, settlement, requirements }) => {
     const listing = (req as ListingRequest).marketListing;
     if (!listing) return;
+    const paymentReference = String(requirements.extra?.paymentReference ?? '');
     await recordTradeSettlement({
-      paymentReference: String(requirements.extra?.paymentReference ?? ''),
+      paymentReference,
       sellerId: listing.seller_id,
       listingId: listing.id,
       sellerSlug: listing.seller_slug ?? '',
@@ -310,6 +333,50 @@ marketRouter.get(
       hederaTxId: settlement.transaction,
       paymentHcsTxId: (settlement.extra?.hcsTxId as string | undefined) ?? null,
     });
+    // In-window: post-settlement HTS access issuance (best-effort, retryable, never silent).
+    try {
+      const accessSeconds = Number(
+        (listing as { access_duration_seconds?: number }).access_duration_seconds ?? 0,
+      );
+      const tokenId = (listing as { access_token_id?: string | null }).access_token_id;
+      if (accessSeconds > 0 && tokenId && isAccessConfigured() && paymentReference) {
+        const grant = await issueAccessGrant({
+          listingId: listing.id,
+          paymentReference,
+          buyerAccountId: settlement.payer ?? '',
+          accessDurationSeconds: accessSeconds,
+          tokenId,
+        });
+        await recordMarketEvent({
+          eventType: 'access_granted',
+          sellerId: listing.seller_id,
+          listingId: listing.id,
+          paymentReference,
+          payload: {
+            listing_slug: listing.slug,
+            token_id: tokenId,
+            serial_number: grant.serial,
+            buyer: settlement.payer ?? '',
+            mint_tx_id: grant.mintTxId,
+            transfer_tx_id: grant.transferTxId,
+          },
+        });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.warn({ err, paymentReference }, 'post-settlement access issuance failed');
+      try {
+        await recordMarketEvent({
+          eventType: 'access_grant_failed',
+          sellerId: listing!.seller_id,
+          listingId: listing!.id,
+          paymentReference,
+          payload: { listing_slug: listing!.slug, error: message.slice(0, 300) },
+        });
+      } catch {
+        // Event insert itself failed; the grant row already carries the error.
+      }
+    }
   }),
   async (req: Request, res: Response) => {
     const listing =
@@ -317,6 +384,11 @@ marketRouter.get(
     if (!listing || !listing.active) return res.status(404).json({ error: 'not_found' });
     const limit = Math.min(Number(req.query.limit ?? 20), 100);
     const signals = await listListingSignals(listing.id, limit);
+    const paymentRef = String(
+      (req.x402?.requirements.extra as { paymentReference?: string } | undefined)
+        ?.paymentReference ?? '',
+    );
+    const grant = paymentRef ? await getGrantByReference(paymentRef).catch(() => null) : null;
     res.json({
       listing,
       signals,
@@ -328,6 +400,236 @@ marketRouter.get(
             hcs_tx_id: req.x402.settlement.extra?.hcsTxId ?? null,
           }
         : null,
+      access_grant: grant
+        ? {
+            token_id: grant.token_id,
+            serial_number: grant.serial_number ? Number(grant.serial_number) : null,
+            status: grant.status,
+            valid_until: grant.valid_until,
+            mint_tx_id: grant.mint_tx_id,
+            transfer_tx_id: grant.transfer_tx_id,
+          }
+        : null,
     });
+  },
+);
+
+// POST /market/listings/:id/access — seller enables HTS access passes.
+// Creates one NFT collection for the listing (operator keys, disclosed).
+marketRouter.post(
+  '/listings/:id/access',
+  validate(enableListingAccessSchema),
+  async (req: AuthedRequest, res) => {
+    if (!isAccessConfigured())
+      return res.status(503).json({ error: 'market_access_not_configured' });
+    const seller = await requireSeller(req, res);
+    if (!seller) return;
+    const { rows } = await query<{ id: string; seller_id: string }>(
+      `SELECT id, seller_id FROM market_listings WHERE id = $1`,
+      [req.params.id],
+    );
+    const listing = rows[0];
+    if (!listing || listing.seller_id !== seller.id)
+      return res.status(404).json({ error: 'not_found' });
+    await query(
+      `UPDATE market_listings SET access_duration_seconds = $2, updated_at = now() WHERE id = $1`,
+      [req.params.id, req.body.accessDurationSeconds],
+    );
+    try {
+      const ensured = await ensureAccessCollection(req.params.id);
+      const eventId = await recordMarketEvent({
+        eventType: 'access_token_created',
+        sellerId: seller.id,
+        listingId: req.params.id,
+        payload: {
+          token_id: ensured.tokenId,
+          created: ensured.created,
+          create_tx_id: ensured.txId,
+          access_duration_seconds: req.body.accessDurationSeconds,
+          key_model: 'operator_custodied_demo',
+        },
+      });
+      res.status(201).json({
+        token_id: ensured.tokenId,
+        created: ensured.created,
+        create_tx_id: ensured.txId,
+        market_event_id: eventId,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.warn({ err, listingId: req.params.id }, 'access collection creation failed');
+      res.status(502).json({ error: 'access_collection_failed', reason: message.slice(0, 200) });
+    }
+  },
+);
+
+// GET /market/listings/:slug/access-feed — NFT-gated reuse without a new payment.
+marketRouter.get('/listings/:slug/access-feed', async (req: Request, res: Response) => {
+  const listing = await getListingBySlug(req.params.slug);
+  if (!listing || !listing.active) return res.status(404).json({ error: 'not_found' });
+  const accountId = String(req.query.accountId ?? '');
+  const serial = Number(req.query.serial ?? NaN);
+  if (!/^0\.0\.\d+$/.test(accountId) || !Number.isInteger(serial) || serial <= 0) {
+    return res.status(400).json({ error: 'accountId_and_serial_required' });
+  }
+  const check = await verifyAccess({ listingId: listing.id, accountId, serial });
+  if (!check.ok) {
+    const status = check.reason === 'mirror_unavailable' ? 503 : 403;
+    return res.status(status).json({ error: 'access_denied', reason: check.reason });
+  }
+  const limit = Math.min(Number(req.query.limit ?? 20), 100);
+  const signals = await listListingSignals(listing.id, limit);
+  res.json({
+    listing,
+    signals,
+    access: { account_id: accountId, serial_number: serial, grant_id: check.grantId },
+  });
+});
+
+// POST /market/manifests — record an autonomous buyer purchase manifest (HCS-anchored).
+marketRouter.post('/manifests', validate(buyerManifestSchema), async (req, res) => {
+  const manifest = req.body.manifest as Record<string, unknown>;
+  const eventId = await recordMarketEvent({
+    eventType: 'buyer_manifest',
+    sellerId: (manifest.seller_id as string) || null,
+    listingId: (manifest.listing_id as string) || null,
+    paymentReference: (manifest.x402_payment_reference as string) || null,
+    payload: {
+      manifest_version: manifest.manifest_version ?? 1,
+      buyer: manifest.buyer_account_id ?? null,
+      seller_slug: manifest.seller_slug ?? null,
+      listing_slug: manifest.listing_slug ?? null,
+      decision_inputs_hash: manifest.decision_inputs_hash ?? null,
+      score_components: manifest.score_components ?? null,
+      hbar_transfer_tx_id: manifest.hbar_transfer_tx_id ?? null,
+      hcs_receipt_tx_id: manifest.hcs_receipt_tx_id ?? null,
+      access_token_id: manifest.access_token_id ?? null,
+      access_serial: manifest.access_serial ?? null,
+    },
+  });
+  res.status(201).json({ market_event_id: eventId });
+});
+
+// POST /market/challenges — seller creates a challengeable claim market.
+marketRouter.post(
+  '/challenges',
+  validate(createMarketChallengeSchema),
+  async (req: AuthedRequest, res) => {
+    const seller = await requireSeller(req, res);
+    if (!seller) return;
+    const b = req.body;
+    const { rows } = await query<{ id: string; seller_id: string; listing_id: string }>(
+      `SELECT s.id, s.seller_id, s.listing_id FROM market_seller_signals s WHERE s.id = $1`,
+      [b.sellerSignalId],
+    );
+    const signal = rows[0];
+    if (!signal || signal.seller_id !== seller.id)
+      return res.status(404).json({ error: 'signal_not_found' });
+    const payload = (b.resolutionCriteria ?? {}) as Record<string, unknown>;
+    if (payload.challengeable !== true)
+      return res.status(400).json({ error: 'signal_not_challengeable' });
+    try {
+      const { challenge, eventId } = await createChallenge({
+        sellerId: seller.id,
+        listingId: signal.listing_id,
+        sellerSignalId: signal.id,
+        statement: b.statement,
+        resolutionCriteria: payload,
+        closeTime: b.closeTime,
+        resolutionDeadline: b.resolutionDeadline,
+      });
+      res.status(201).json({ ...challenge, market_event_id: eventId });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message === 'bad_window') return res.status(400).json({ error: 'bad_window' });
+      // Idempotent retry: same canonical claim already indexed → return it.
+      if (message.includes('market_challenges_claim_hash_key')) {
+        const { rows } = await query(`SELECT * FROM market_challenges WHERE claim_hash = $1`, [
+          (await import('../services/market-challenges.js')).canonicalClaimHash(payload),
+        ]);
+        if (rows[0]) return res.status(200).json({ ...rows[0], duplicate: true });
+      }
+      throw err;
+    }
+  },
+);
+
+// GET /market/challenges — discovery; GET /market/challenges/:id — detail + chain state.
+marketRouter.get('/challenges', async (req, res) => {
+  const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+  res.json(await listChallenges(status));
+});
+
+marketRouter.get('/challenges/:id', async (req, res) => {
+  const challenge = await getChallenge(req.params.id);
+  if (!challenge) return res.status(404).json({ error: 'not_found' });
+  let chain = null;
+  try {
+    chain = await readMarketState(challenge.claim_hash);
+  } catch (err) {
+    logger.warn({ err, challengeId: challenge.id }, 'challenge chain read failed');
+  }
+  const { rows: positions } = await query(
+    `SELECT * FROM market_challenge_positions WHERE challenge_id = $1 ORDER BY created_at DESC`,
+    [req.params.id],
+  );
+  res.json({
+    challenge,
+    chain,
+    positions,
+    chain_note: chain ? 'contract_is_truth_for_pools' : 'chain_unreadable_db_is_index_only',
+  });
+});
+
+// POST /market/challenges/:id/positions — record an agent-submitted stake tx.
+marketRouter.post(
+  '/challenges/:id/positions',
+  validate(recordChallengePositionSchema),
+  async (req: Request, res: Response) => {
+    const b = req.body;
+    try {
+      const { position, eventId } = await recordPosition({
+        challengeId: req.params.id,
+        participantAccountId: b.participantAccountId,
+        participantEvmAddress: b.participantEvmAddress ?? null,
+        side: b.side,
+        amountTinybar: BigInt(b.amountTinybar),
+        stakeTxId: b.stakeTxId,
+      });
+      res.status(201).json({ ...position, market_event_id: eventId });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const known = [
+        'challenge_not_found',
+        'challenge_not_open',
+        'staking_closed',
+        'stake_below_minimum',
+        'duplicate_position',
+      ];
+      if (known.includes(message)) return res.status(400).json({ error: message });
+      throw err;
+    }
+  },
+);
+
+// POST /market/challenges/:id/positions/:positionId/claim — record a claim tx.
+marketRouter.post(
+  '/challenges/:id/positions/:positionId/claim',
+  validate(claimChallengePositionSchema),
+  async (req: Request, res: Response) => {
+    const { rows } = await query<{ id: string; challenge_id: string }>(
+      `SELECT id, challenge_id FROM market_challenge_positions WHERE id = $1`,
+      [req.params.positionId],
+    );
+    if (!rows[0] || rows[0].challenge_id !== req.params.id)
+      return res.status(404).json({ error: 'not_found' });
+    await markPositionClaimed({
+      positionId: req.params.positionId,
+      payoutAmountTinybar:
+        req.body.payoutAmountTinybar !== undefined ? String(req.body.payoutAmountTinybar) : null,
+      payoutTxId: req.body.payoutTxId ?? null,
+      status: req.body.status ?? 'claimed',
+    });
+    res.json({ ok: true });
   },
 );

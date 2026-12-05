@@ -42,6 +42,9 @@ export interface MarketListingRow {
   mime_type: string;
   output_schema: Record<string, unknown>;
   active: boolean;
+  access_duration_seconds: number;
+  access_token_id: string | null;
+  access_token_created_tx_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -63,7 +66,15 @@ export type MarketEventType =
   | 'listing_created'
   | 'terms_changed'
   | 'signal_published'
-  | 'trade_settled';
+  | 'trade_settled'
+  | 'access_token_created'
+  | 'access_granted'
+  | 'access_grant_failed'
+  | 'buyer_manifest'
+  | 'challenge_created'
+  | 'challenge_position_staked'
+  | 'challenge_resolved'
+  | 'challenge_payout_claimed';
 
 export interface MarketEventRow {
   id: string;
@@ -690,6 +701,26 @@ export async function notarizeMarketEvent(eventId: string): Promise<void> {
     logger.warn({ err, eventId }, 'market event HCS notarization failed');
     await markEventHcs(eventId, 'failed', null, message.slice(0, 500));
   }
+}
+
+export async function recordMarketEvent(input: {
+  eventType: MarketEventType;
+  sellerId?: string | null;
+  listingId?: string | null;
+  sellerSignalId?: string | null;
+  paymentReference?: string | null;
+  payload?: Record<string, unknown>;
+}): Promise<string> {
+  const eventId = await insertMarketEvent(null, {
+    eventType: input.eventType,
+    sellerId: input.sellerId,
+    listingId: input.listingId,
+    sellerSignalId: input.sellerSignalId,
+    paymentReference: input.paymentReference,
+    payload: input.payload,
+  });
+  await notarizeMarketEvent(eventId);
+  return eventId;
 }
 
 export async function attributePaymentToMarket(
