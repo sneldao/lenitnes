@@ -151,9 +151,8 @@ Fill this during the final deployed run. Use deployed infrastructure, not
 localhost, wherever possible.
 
 | Artifact                            | Required link/value                                                                    | Status  |
-| ----------------------------------- | -------------------------------------------------------------------------------------- | ------- |
-| Local `/exchange` (prod build)      | 200 on `/exchange` + seller profile (client-rendered)                                  | done    |
-| In-window commit range              | `[fill at commit]`                                                                     | pending |
+| ----------------------------------- | -------------------------------------------------------------------------------------- | ------- | --- | ---------------------- | ----------------------------------------------------------------------- | ---- |
+| Local `/exchange` (prod build)      | 200 on `/exchange` + seller profile (client-rendered)                                  | done    |     | In-window commit range | `f41005f..01a2b46` (4 commits, Dec 5; extends with further window work) | done |
 | HTS collection creation tx          | markets `0.0.9137770@1796511288.912776074`; research `...@1796511293.919905974`        | done    |
 | Buyer token association tx          | `0.0.11752965@1796511321.979094345`                                                    | done    |
 | x402 HBAR settlement tx             | https://hashscan.io/testnet/transaction/0.0.11752965@1796511323.431691116              | done    |
