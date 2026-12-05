@@ -308,6 +308,17 @@ In-window proof (built and settled Dec 5, during the hacking window):
 - API test suite: 54 files / 394 tests passed (incl. 22 new in-window tests).
   Typecheck (API + web) passed. ESLint: 0 errors. Web production build passed;
   `/exchange` + seller profile returned 200 against that build.
+- Deployed proof (Dec 5, `https://lenitnes.persidian.com`, through `c0e9e81`):
+  three autonomous-buyer runs against production, all settled in HBAR with
+  HCS receipts + anchored `buyer_manifest` events
+  (`docs/evidence/buyer-manifest-prod-2026-12-05-run{1,2,3}*.json`). Run 2
+  exposed a real bug — stale-serial replay on the reused HTS collection
+  (`SENDER_DOES_NOT_OWN_NFT_SERIAL_NO`); fixed in-window (pre-mint max +
+  treasury-ownership assert + regression test). Run 3 issued serial 3 of
+  `0.0.11753033`, mirror-verified buyer-owned, `access-feed` reuse 200.
+  Deploy note: the post-deploy public smoke probe 403s from server egress
+  (Cloudflare vs Vultr) while the same URLs return 200 externally;
+  containers healthy, migration 015 applied remotely.
 - Direct-HAPI payable contract calls were fee-rejected by testnet on this
   build path; deploy + stakes + resolve/claim executed through the documented
   JSON-RPC fallback (operator `0x278843623000084ff7e983b419BB296C989C708e` has a

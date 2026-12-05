@@ -1,0 +1,35 @@
+{
+  "manifest_version": 1,
+  "created_at": "2026-12-05T23:35:55.525Z",
+  "buyer_account_id": "0.0.11752965",
+  "buyer_evm_address": "0x18f5a4ed4ae82dbeaa8581ba518a571f3c9571dd",
+  "seller_slug": "lenitnes-markets",
+  "listing_slug": "market-signals-feed",
+  "seller_id": "c60cacd8-c44b-42b2-bd52-35256d56eccf",
+  "listing_id": "fffa69ae-ff2f-4185-963e-428abde7ed13",
+  "budget_hbar": 1,
+  "decision_inputs_hash": "0xbdafb8de35a7ff10218b90e7c968f423649762ae21ac0fe3ff3e2ed10ae9af60",
+  "score_components": {
+    "adjudicated": 30,
+    "trades": 10,
+    "freshness": 10,
+    "anchoring": 0,
+    "price": 20,
+    "total": 70
+  },
+  "selection_rationale": "highest deterministic score 70.0 among 2 affordable listings",
+  "x402_payment_reference": "76fa05c3-9eef-4cf9-bc1e-9d00fddbf2a0",
+  "hbar_transfer_tx_id": "0.0.11752965@1796513745.411326553",
+  "hcs_receipt_tx_id": "0.0.9137770@1796513750.585632759",
+  "association_tx_id": null,
+  "access_token_id": null,
+  "access_serial": null,
+  "access_ownership_verified": false,
+  "access_reuse_verified": false,
+  "content_hash": "0x3201d57b76d279505703a9d1c6d485c496d1e7c76688134de94e80a128f2542d",
+  "verification_urls": {
+    "hashscan_transfer": "https://hashscan.io/testnet/transaction/0.0.11752965@1796513745.411326553",
+    "hashscan_receipt": "https://hashscan.io/testnet/transaction/0.0.9137770@1796513750.585632759",
+    "mirror_nft": null
+  }
+}
