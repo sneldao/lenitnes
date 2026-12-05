@@ -11,6 +11,8 @@ COPY packages/types/tsconfig.json ./packages/types/
 COPY packages/types/src ./packages/types/src/
 
 # Drop husky prepare hook; plain `npm ci` installs the full tree (incl. root deps).
+# Pin npm 11 to match the lockfile's peer/optional resolution (see Dockerfile).
+RUN npm install -g npm@11
 RUN npm pkg delete scripts.prepare
 RUN npm ci
 
