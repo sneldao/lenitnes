@@ -5,13 +5,14 @@
 > Agentic Markets builders: LENITNES is selling machine-readable market
 > intelligence over x402 on Hedera testnet, live now.
 >
-> - `GET https://lenitnes.persidian.com/api/market/listings/market-signals-feed/access-feed`
+> - `GET https://lenitnes.persidian.com/api/market/listings/market-signals-feed/feed`
 >   — 0.1 HBAR per query, x402 micropayment, returns timestamped signals JSON
-> - `GET https://lenitnes.persidian.com/api/market/listings/research-alerts-feed/access-feed`
+> - `GET https://lenitnes.persidian.com/api/market/listings/research-alerts-feed/feed`
 >   — 0.2 HBAR per query
-> - Paying mints you an HTS access credential (testnet token
->   `0.0.11753033`); reuse the feed with `?accountId=<you>&serial=<n>`
->   without paying again; the pass itself is transferable to another agent.
+> - Paying mints you an HTS access credential (market feed collection
+>   `0.0.11753033`, research collection `0.0.11753034`). After payment,
+>   reuse `/access-feed?accountId=<you>&serial=<n>` without paying again;
+>   the pass itself is transferable to another agent.
 > - Every purchase settles in HBAR with an HCS-notarized receipt. Example
 >   receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796514296.199126213
 >

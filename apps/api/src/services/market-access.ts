@@ -213,6 +213,10 @@ export async function issueAccessGrant(input: {
   const grantId = rows[0].id;
 
   try {
+    // Capture the pre-mint high-water mark before sending the mint. Mirror
+    // indexing is sometimes fast enough that reading it after the mint would
+    // already include the new serial and pollFreshSerial would wait forever.
+    const preMintMax = (await newestSerial(input.tokenId)) ?? 0;
     const mintResult = await runTokenTool('mint_non_fungible_token_tool', {
       tokenId: input.tokenId,
       uris: [uri],
@@ -222,8 +226,7 @@ export async function issueAccessGrant(input: {
     // Serial: wait for a serial NEWER than the pre-mint max (mirror lags;
     // returning the newest immediately replays an already-issued serial on
     // reused collections). Then confirm treasury still owns it pre-transfer.
-    const prevMax = (await newestSerial(input.tokenId)) ?? 0;
-    const serial = await pollFreshSerial(input.tokenId, mintTxId, prevMax);
+    const serial = await pollFreshSerial(input.tokenId, mintTxId, preMintMax);
     if (!serial) throw new Error('mint_no_serial');
     await assertTreasuryOwns(input.tokenId, serial);
 

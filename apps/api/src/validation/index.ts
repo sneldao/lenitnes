@@ -14,4 +14,6 @@ export {
   recordChallengePositionSchema,
   claimChallengePositionSchema,
   buyerManifestSchema,
+  indexChallengeMarketSchema,
+  chainResolutionSchema,
 } from './market.schema.js';

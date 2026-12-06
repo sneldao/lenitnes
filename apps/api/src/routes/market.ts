@@ -11,6 +11,8 @@ import {
   recordChallengePositionSchema,
   claimChallengePositionSchema,
   buyerManifestSchema,
+  indexChallengeMarketSchema,
+  chainResolutionSchema,
 } from '../validation/index.js';
 import {
   createSeller,
@@ -53,7 +55,14 @@ import {
   recordPosition,
   markPositionClaimed,
   readMarketState,
+  indexChallengeCreateTransaction,
+  recordChainResolution,
 } from '../services/market-challenges.js';
+import {
+  contractTransferAmount,
+  verifySuccessfulContractTransaction,
+  waitForHederaTransaction,
+} from '../services/hedera-mirror.js';
 import { query } from '../db/pool.js';
 
 export const marketRouter = Router();
@@ -207,6 +216,12 @@ marketRouter.get('/sellers/:slug', async (req, res) => {
         settled_trade_count: seller.settled_trade_count ?? 0,
         volume_tinybar: seller.volume_tinybar ?? '0',
         volume_hbar: seller.volume_hbar ?? '0',
+        challenge_count: seller.challenge_count ?? 0,
+        resolved_challenge_count: seller.resolved_challenge_count ?? 0,
+        challenge_correct_count: seller.challenge_correct_count ?? 0,
+        challenge_failed_count: seller.challenge_failed_count ?? 0,
+        challenge_accuracy: seller.challenge_accuracy ?? null,
+        last_challenge_resolved_at: seller.last_challenge_resolved_at ?? null,
       },
       adjudicated_performance: adjudicated,
     },
@@ -507,24 +522,74 @@ marketRouter.get('/listings/:slug/access-feed', async (req: Request, res: Respon
 });
 
 // POST /market/manifests — record an autonomous buyer purchase manifest (HCS-anchored).
+// Public, but not arbitrary: the manifest must match a settled x402 payment
+// before the API spends an HCS write anchoring it.
 marketRouter.post('/manifests', validate(buyerManifestSchema), async (req, res) => {
   const manifest = req.body.manifest as Record<string, unknown>;
+  const paymentReference = String(manifest.x402_payment_reference ?? '');
+  const buyer = String(manifest.buyer_account_id ?? '');
+  const listingSlug = String(manifest.listing_slug ?? '');
+  const transferTxId = String(manifest.hbar_transfer_tx_id ?? '');
+  const { rows: payments } = await query<{
+    payer: string;
+    hedera_tx_id: string;
+    resource: string;
+    seller_id: string | null;
+    listing_id: string | null;
+    settlement_status: string;
+  }>(
+    `SELECT payer, hedera_tx_id, resource, seller_id, listing_id, settlement_status
+       FROM x402_payments WHERE payment_reference = $1`,
+    [paymentReference],
+  );
+  const payment = payments[0];
+  if (!payment || payment.settlement_status !== 'settled') {
+    return res.status(400).json({ error: 'manifest_payment_not_settled' });
+  }
+  if (payment.payer !== buyer) return res.status(400).json({ error: 'manifest_payer_mismatch' });
+  if (payment.hedera_tx_id !== transferTxId) {
+    return res.status(400).json({ error: 'manifest_transfer_mismatch' });
+  }
+  if (payment.resource !== `/market/listings/${listingSlug}/feed`) {
+    return res.status(400).json({ error: 'manifest_resource_mismatch' });
+  }
+  if (
+    typeof manifest.seller_id === 'string' &&
+    payment.seller_id &&
+    manifest.seller_id !== payment.seller_id
+  ) {
+    return res.status(400).json({ error: 'manifest_seller_mismatch' });
+  }
+  if (
+    typeof manifest.listing_id === 'string' &&
+    payment.listing_id &&
+    manifest.listing_id !== payment.listing_id
+  ) {
+    return res.status(400).json({ error: 'manifest_listing_mismatch' });
+  }
+
   const eventId = await recordMarketEvent({
     eventType: 'buyer_manifest',
-    sellerId: (manifest.seller_id as string) || null,
-    listingId: (manifest.listing_id as string) || null,
-    paymentReference: (manifest.x402_payment_reference as string) || null,
+    sellerId: payment.seller_id,
+    listingId: payment.listing_id,
+    paymentReference,
     payload: {
       manifest_version: manifest.manifest_version ?? 1,
-      buyer: manifest.buyer_account_id ?? null,
+      buyer,
       seller_slug: manifest.seller_slug ?? null,
-      listing_slug: manifest.listing_slug ?? null,
+      listing_slug: listingSlug,
       decision_inputs_hash: manifest.decision_inputs_hash ?? null,
       score_components: manifest.score_components ?? null,
-      hbar_transfer_tx_id: manifest.hbar_transfer_tx_id ?? null,
+      selection_rationale: manifest.selection_rationale ?? null,
+      rejected_alternatives: manifest.rejected_alternatives ?? null,
+      llm_decision: manifest.llm_decision ?? null,
+      hbar_transfer_tx_id: transferTxId,
       hcs_receipt_tx_id: manifest.hcs_receipt_tx_id ?? null,
       access_token_id: manifest.access_token_id ?? null,
       access_serial: manifest.access_serial ?? null,
+      access_ownership_verified: manifest.access_ownership_verified ?? null,
+      access_reuse_verified: manifest.access_reuse_verified ?? null,
+      payment_verification: 'x402_ledger_verified',
     },
   });
   res.status(201).json({ market_event_id: eventId });
@@ -586,6 +651,71 @@ marketRouter.post(
   },
 );
 
+// POST /market/challenges/:id/index-chain — attach the createMarket transaction.
+// Chain state must already prove the market exists; the transaction itself is
+// mirror-verified as a successful contract call paid by the claimed creator.
+marketRouter.post(
+  '/challenges/:id/index-chain',
+  validate(indexChallengeMarketSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const result = await indexChallengeCreateTransaction({
+        challengeId: req.params.id,
+        createTxId: req.body.createTxId,
+        creatorAccountId: req.body.creatorAccountId,
+      });
+      res.json(result);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const known = [
+        'challenge_not_found',
+        'chain_market_not_found',
+        'chain_index_unconfigured',
+        'transaction_not_indexed',
+        'transaction_not_successful',
+        'transaction_not_contract_call',
+        'transaction_contract_mismatch',
+        'transaction_payer_mismatch',
+      ];
+      if (known.includes(message)) return res.status(400).json({ error: message });
+      throw err;
+    }
+  },
+);
+
+// POST /market/challenges/:id/resolution — index a resolution after reading
+// the contract outcome/evidence hash and mirror-verifying the resolver tx.
+marketRouter.post(
+  '/challenges/:id/resolution',
+  validate(chainResolutionSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const result = await recordChainResolution({
+        challengeId: req.params.id,
+        resolveTxId: req.body.resolveTxId,
+        resolverAccountId: req.body.resolverAccountId,
+        evidence: req.body.evidence ?? null,
+      });
+      res.json(result);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const known = [
+        'challenge_not_found',
+        'chain_market_not_found',
+        'chain_market_unresolved',
+        'chain_index_unconfigured',
+        'transaction_not_indexed',
+        'transaction_not_successful',
+        'transaction_not_contract_call',
+        'transaction_contract_mismatch',
+        'transaction_payer_mismatch',
+      ];
+      if (known.includes(message)) return res.status(400).json({ error: message });
+      throw err;
+    }
+  },
+);
+
 // GET /market/challenges — discovery; GET /market/challenges/:id — detail + chain state.
 marketRouter.get('/challenges', async (req, res) => {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
@@ -627,6 +757,7 @@ marketRouter.post(
         side: b.side,
         amountTinybar: BigInt(b.amountTinybar),
         stakeTxId: b.stakeTxId,
+        decision: b.decision ?? null,
       });
       res.status(201).json({ ...position, market_event_id: eventId });
       void (async () => {
@@ -660,7 +791,7 @@ marketRouter.post(
   },
 );
 
-// POST /market/challenges/:id/positions/:positionId/claim — record a claim tx.
+// POST /market/challenges/:id/positions/:positionId/claim — index a mirror-verified claim tx.
 marketRouter.post(
   '/challenges/:id/positions/:positionId/claim',
   validate(claimChallengePositionSchema),
@@ -670,34 +801,93 @@ marketRouter.post(
       challenge_id: string;
       participant_account_id: string;
       side: string;
+      status: string;
     }>(
-      `SELECT id, challenge_id, participant_account_id, side FROM market_challenge_positions WHERE id = $1`,
+      `SELECT id, challenge_id, participant_account_id, side, status
+         FROM market_challenge_positions WHERE id = $1`,
       [req.params.positionId],
     );
-    if (!rows[0] || rows[0].challenge_id !== req.params.id)
+    const position = rows[0];
+    if (!position || position.challenge_id !== req.params.id) {
       return res.status(404).json({ error: 'not_found' });
+    }
+    if (position.status === 'claimed' || position.status === 'refunded') {
+      return res.status(409).json({ error: 'position_already_claimed' });
+    }
+
+    const status = req.body.status ?? 'claimed';
+    let payoutAmount =
+      req.body.payoutAmountTinybar !== undefined ? String(req.body.payoutAmountTinybar) : null;
+    const payoutTxId = req.body.payoutTxId ?? null;
+
+    if (status !== 'failed') {
+      if (!payoutTxId) return res.status(400).json({ error: 'payout_tx_required' });
+      const challenge = await getChallenge(req.params.id);
+      const contractId = challenge?.contract_id;
+      if (!contractId) return res.status(400).json({ error: 'chain_index_unconfigured' });
+      const mirrorTx = await waitForHederaTransaction(payoutTxId);
+      const verifyError = verifySuccessfulContractTransaction({
+        tx: mirrorTx,
+        txId: payoutTxId,
+        contractId,
+        participantAccountId: position.participant_account_id,
+      });
+      if (verifyError) return res.status(400).json({ error: verifyError });
+      const contractFlow = contractTransferAmount(mirrorTx!, contractId);
+      if (contractFlow >= 0) return res.status(400).json({ error: 'payout_transfer_not_found' });
+      const derivedPayout = BigInt(-contractFlow).toString();
+      if (payoutAmount && payoutAmount !== derivedPayout) {
+        return res.status(400).json({
+          error: 'payout_amount_mismatch',
+          mirror_payout_tinybar: derivedPayout,
+        });
+      }
+      payoutAmount = derivedPayout;
+    }
+
     await markPositionClaimed({
       positionId: req.params.positionId,
-      payoutAmountTinybar:
-        req.body.payoutAmountTinybar !== undefined ? String(req.body.payoutAmountTinybar) : null,
-      payoutTxId: req.body.payoutTxId ?? null,
-      status: req.body.status ?? 'claimed',
+      payoutAmountTinybar: payoutAmount,
+      payoutTxId,
+      status,
     });
-    res.json({ ok: true });
+
+    let marketEventId: string | null = null;
+    if (status !== 'failed') {
+      try {
+        const challenge = await getChallenge(req.params.id);
+        marketEventId = await recordMarketEvent({
+          eventType: 'challenge_payout_claimed',
+          sellerId: challenge?.seller_id ?? null,
+          listingId: challenge?.listing_id ?? null,
+          sellerSignalId: challenge?.seller_signal_id ?? null,
+          payload: {
+            challenge_id: req.params.id,
+            position_id: req.params.positionId,
+            participant: position.participant_account_id,
+            side: position.side,
+            payout_amount_tinybar: payoutAmount,
+            payout_tx_id: payoutTxId,
+            status,
+            verification: 'mirror_transaction_verified_contract_transfer',
+          },
+        });
+      } catch (err) {
+        logger.warn({ err, positionId: req.params.positionId }, 'payout event record failed');
+      }
+    }
+
+    res.json({ ok: true, payout_amount_tinybar: payoutAmount, market_event_id: marketEventId });
     void (async () => {
       try {
         const n = await import('../services/notify.js');
-        const pos = rows[0];
-        if (req.body.status && req.body.status !== 'claimed') return;
+        if (status !== 'claimed') return;
         await n.broadcastChallengePayout({
           challengeId: req.params.id,
-          participant: pos.participant_account_id,
-          side: pos.side,
-          payoutHbar:
-            req.body.payoutAmountTinybar !== undefined
-              ? tinybarToHbarString(String(req.body.payoutAmountTinybar))
-              : '0',
-          payoutTxId: req.body.payoutTxId ?? null,
+          participant: position.participant_account_id,
+          side: position.side,
+          payoutHbar: payoutAmount ? tinybarToHbarString(payoutAmount) : '0',
+          payoutTxId,
         });
       } catch {
         // Best-effort only.

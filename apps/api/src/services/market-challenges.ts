@@ -8,6 +8,11 @@ import { query } from '../db/pool.js';
 import { config } from '../config.js';
 import { logger } from '../logger.js';
 import { notarizeMarketEvent } from './market.js';
+import {
+  contractTransferAmount,
+  verifySuccessfulContractTransaction,
+  waitForHederaTransaction,
+} from './hedera-mirror.js';
 
 export interface ChallengeRow {
   id: string;
@@ -211,6 +216,7 @@ export async function recordPosition(input: {
   side: 'yes' | 'no';
   amountTinybar: bigint;
   stakeTxId: string;
+  decision?: Record<string, unknown> | null;
 }): Promise<{ position: ChallengePositionRow; eventId: string }> {
   const challenge = await getChallenge(input.challengeId);
   if (!challenge) throw new Error('challenge_not_found');
@@ -218,11 +224,28 @@ export async function recordPosition(input: {
   if (new Date(challenge.close_time).getTime() <= Date.now()) throw new Error('staking_closed');
   const min = BigInt(config.marketAccess.minStakeTinybar ?? 100_000);
   if (input.amountTinybar < min) throw new Error('stake_below_minimum');
+  const contractId = config.marketAccess.contractId;
+  if (!contractId) throw new Error('chain_index_unconfigured');
+
+  // The DB is an index, not chain truth. Verify the reported HAPI contract
+  // call against the mirror node before accepting the position: successful
+  // call to the configured contract, paid by the claimed participant, with
+  // exactly the declared stake amount transferred into the contract.
+  const mirrorTx = await waitForHederaTransaction(input.stakeTxId);
+  const verifyError = verifySuccessfulContractTransaction({
+    tx: mirrorTx,
+    txId: input.stakeTxId,
+    contractId,
+    participantAccountId: input.participantAccountId,
+  });
+  if (verifyError) throw new Error(verifyError);
+  const contractCredit = contractTransferAmount(mirrorTx!, contractId);
+  if (BigInt(contractCredit) !== input.amountTinybar) throw new Error('stake_amount_mismatch');
 
   const { rows } = await query<ChallengePositionRow>(
     `INSERT INTO market_challenge_positions
-       (challenge_id, participant_account_id, participant_evm_address, side, amount_tinybar, stake_tx_id, status)
-     VALUES ($1,$2,$3,$4,$5,$6,'reported')
+       (challenge_id, participant_account_id, participant_evm_address, side, amount_tinybar, stake_tx_id, status, metadata)
+     VALUES ($1,$2,$3,$4,$5,$6,'confirmed',$7)
      ON CONFLICT (challenge_id, participant_account_id, side, stake_tx_id) DO NOTHING
      RETURNING *`,
     [
@@ -232,6 +255,7 @@ export async function recordPosition(input: {
       input.side,
       input.amountTinybar.toString(),
       input.stakeTxId,
+      input.decision ? { llm_decision: input.decision } : {},
     ],
   );
   const position = rows[0];
@@ -247,7 +271,8 @@ export async function recordPosition(input: {
       amount_tinybar: input.amountTinybar.toString(),
       stake_tx_id: input.stakeTxId,
       participant: input.participantAccountId,
-      verification: 'agent_reported_pending_chain_read',
+      verification: 'mirror_transaction_verified',
+      llm_decision: input.decision ?? null,
     },
   });
   await notarizeMarketEvent(eventId).catch((err) =>
@@ -306,6 +331,97 @@ export async function readMarketState(claimHash: string): Promise<{
     evidenceHash,
     resolver,
   };
+}
+
+export async function indexChallengeCreateTransaction(input: {
+  challengeId: string;
+  createTxId: string;
+  creatorAccountId: string;
+}): Promise<{ challenge: ChallengeRow; chainExists: boolean }> {
+  const challenge = await getChallenge(input.challengeId);
+  if (!challenge) throw new Error('challenge_not_found');
+  const chain = await readMarketState(challenge.claim_hash);
+  if (!chain?.exists) throw new Error('chain_market_not_found');
+  const contractId = config.marketAccess.contractId;
+  if (!contractId) throw new Error('chain_index_unconfigured');
+  const mirrorTx = await waitForHederaTransaction(input.createTxId, 5, 1_500);
+  const verifyError = verifySuccessfulContractTransaction({
+    tx: mirrorTx,
+    txId: input.createTxId,
+    contractId,
+    participantAccountId: input.creatorAccountId,
+  });
+  if (verifyError) throw new Error(verifyError);
+  await query(`UPDATE market_challenges SET create_tx_id = $2, updated_at = now() WHERE id = $1`, [
+    input.challengeId,
+    input.createTxId,
+  ]);
+  const updated = await getChallenge(input.challengeId);
+  return { challenge: updated!, chainExists: true };
+}
+
+export async function recordChainResolution(input: {
+  challengeId: string;
+  resolveTxId: string;
+  resolverAccountId: string;
+  evidence?: Record<string, unknown> | null;
+}): Promise<{ outcome: 'yes' | 'no' | 'invalid'; evidenceHash: string; eventId: string | null }> {
+  const challenge = await getChallenge(input.challengeId);
+  if (!challenge) throw new Error('challenge_not_found');
+  const chain = await readMarketState(challenge.claim_hash);
+  if (!chain?.exists) throw new Error('chain_market_not_found');
+  if (chain.outcome === 0) throw new Error('chain_market_unresolved');
+  const contractId = config.marketAccess.contractId;
+  if (!contractId) throw new Error('chain_index_unconfigured');
+  const mirrorTx = await waitForHederaTransaction(input.resolveTxId, 5, 1_500);
+  const verifyError = verifySuccessfulContractTransaction({
+    tx: mirrorTx,
+    txId: input.resolveTxId,
+    contractId,
+    participantAccountId: input.resolverAccountId,
+  });
+  if (verifyError) throw new Error(verifyError);
+
+  const outcome = chain.outcome === 1 ? 'yes' : chain.outcome === 2 ? 'no' : 'invalid';
+  if (challenge.status !== 'resolved' || challenge.outcome !== outcome) {
+    await markResolved({
+      challengeId: input.challengeId,
+      outcome,
+      evidenceHash: chain.evidenceHash,
+      resolveTxId: input.resolveTxId,
+    });
+  }
+  let eventId: string | null = null;
+  const { rows: existing } = await query<{ id: string }>(
+    `SELECT id FROM market_events
+      WHERE event_type = 'challenge_resolved'
+        AND payload->>'challenge_id' = $1
+      LIMIT 1`,
+    [input.challengeId],
+  );
+  if (existing[0]) {
+    eventId = existing[0].id;
+  } else {
+    eventId = await insertEvent({
+      eventType: 'challenge_resolved',
+      sellerId: challenge.seller_id,
+      listingId: challenge.listing_id,
+      sellerSignalId: challenge.seller_signal_id,
+      payload: {
+        challenge_id: challenge.id,
+        claim_hash: challenge.claim_hash,
+        outcome,
+        evidence_hash: chain.evidenceHash,
+        resolve_tx_id: input.resolveTxId,
+        evidence: input.evidence ?? null,
+        verification: 'chain_state_and_mirror_transaction_verified',
+      },
+    });
+    await notarizeMarketEvent(eventId).catch((err) =>
+      logger.warn({ err, eventId }, 'resolution event notarization failed'),
+    );
+  }
+  return { outcome, evidenceHash: chain.evidenceHash, eventId };
 }
 
 export async function markResolved(input: {

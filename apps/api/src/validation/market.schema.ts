@@ -101,10 +101,38 @@ export const recordChallengePositionSchema = z.object({
   side: z.enum(['yes', 'no']),
   amountTinybar: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
   stakeTxId: z.string().min(3).max(200),
+  decision: z.record(z.string(), z.unknown()).nullish(),
 });
 
 export const buyerManifestSchema = z.object({
-  manifest: z.record(z.string(), z.unknown()),
+  // Kept as an open machine-readable object, but the payment linkage fields
+  // are required so the route can verify the manifest against x402_payments
+  // before spending an HCS write on it.
+  manifest: z
+    .record(z.string(), z.unknown())
+    .refine(
+      (m) =>
+        typeof m.x402_payment_reference === 'string' &&
+        m.x402_payment_reference.length >= 8 &&
+        typeof m.buyer_account_id === 'string' &&
+        /^0\.0\.\d+$/.test(m.buyer_account_id) &&
+        typeof m.seller_slug === 'string' &&
+        typeof m.listing_slug === 'string' &&
+        typeof m.hbar_transfer_tx_id === 'string' &&
+        m.hbar_transfer_tx_id.length >= 8,
+      'manifest must include buyer/seller/listing slugs, payment reference, and transfer tx id',
+    ),
+});
+
+export const indexChallengeMarketSchema = z.object({
+  createTxId: z.string().min(3).max(200),
+  creatorAccountId: hederaAccountSchema,
+});
+
+export const chainResolutionSchema = z.object({
+  resolveTxId: z.string().min(3).max(200),
+  resolverAccountId: hederaAccountSchema,
+  evidence: z.record(z.string(), z.unknown()).nullish(),
 });
 
 export const claimChallengePositionSchema = z.object({

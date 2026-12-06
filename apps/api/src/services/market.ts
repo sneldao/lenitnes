@@ -99,6 +99,12 @@ export type PublicMarketSeller = Omit<MarketSellerRow, 'api_key_hash'> & {
   settled_trade_count?: number;
   volume_tinybar?: string;
   volume_hbar?: string;
+  challenge_count?: number;
+  resolved_challenge_count?: number;
+  challenge_correct_count?: number;
+  challenge_failed_count?: number;
+  challenge_accuracy?: number | null;
+  last_challenge_resolved_at?: string | null;
 };
 
 export type PublicMarketListing = Omit<MarketListingRow, 'price_tinybar'> & {
@@ -157,6 +163,11 @@ interface SellerStatsRow extends MarketSellerRow {
   trade_count: number;
   settled_trade_count: number;
   volume_tinybar: string;
+  challenge_count: number;
+  resolved_challenge_count: number;
+  challenge_correct_count: number;
+  challenge_failed_count: number;
+  last_challenge_resolved_at: string | null;
 }
 
 const SELLER_STATS_SELECT = `
@@ -182,9 +193,20 @@ const SELLER_STATS_SELECT = `
         FROM x402_payments xp
        WHERE xp.seller_id = s.id
     ) tr ON true
+    LEFT JOIN LATERAL (
+      SELECT COUNT(*)::int AS challenge_count,
+             COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved_challenge_count,
+             COUNT(*) FILTER (WHERE outcome = 'yes')::int AS challenge_correct_count,
+             COUNT(*) FILTER (WHERE outcome = 'no')::int AS challenge_failed_count,
+             MAX(updated_at) FILTER (WHERE status = 'resolved') AS last_challenge_resolved_at
+        FROM market_challenges mc
+       WHERE mc.seller_id = s.id
+    ) ch ON true
 `;
 
 function withSellerStats(row: SellerStatsRow): PublicMarketSeller {
+  const resolvedChallenges = Number(row.resolved_challenge_count ?? 0);
+  const correctChallenges = Number(row.challenge_correct_count ?? 0);
   return {
     ...publicSeller(row),
     signal_count: Number(row.signal_count ?? 0),
@@ -194,6 +216,12 @@ function withSellerStats(row: SellerStatsRow): PublicMarketSeller {
     settled_trade_count: Number(row.settled_trade_count ?? 0),
     volume_tinybar: row.volume_tinybar?.toString() ?? '0',
     volume_hbar: tinybarToHbarString(row.volume_tinybar ?? '0'),
+    challenge_count: Number(row.challenge_count ?? 0),
+    resolved_challenge_count: resolvedChallenges,
+    challenge_correct_count: correctChallenges,
+    challenge_failed_count: Number(row.challenge_failed_count ?? 0),
+    challenge_accuracy: resolvedChallenges > 0 ? correctChallenges / resolvedChallenges : null,
+    last_challenge_resolved_at: row.last_challenge_resolved_at,
   };
 }
 
@@ -648,10 +676,74 @@ async function markEventHcs(
   }
 }
 
+function canonicalizeForHash(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalizeForHash);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>)
+        .sort()
+        .map((k) => [k, canonicalizeForHash((value as Record<string, unknown>)[k])]),
+    );
+  }
+  return value;
+}
+
+export function marketPayloadHash(payload: Record<string, unknown>): string {
+  return (
+    '0x' +
+    crypto
+      .createHash('sha256')
+      .update(JSON.stringify(canonicalizeForHash(payload)))
+      .digest('hex')
+  );
+}
+
+function compactPayloadForHcs(payload: Record<string, unknown>): Record<string, unknown> {
+  const keep = [
+    'challenge_id',
+    'position_id',
+    'participant',
+    'buyer',
+    'seller_slug',
+    'listing_slug',
+    'side',
+    'amount_tinybar',
+    'payout_amount_tinybar',
+    'stake_tx_id',
+    'payout_tx_id',
+    'resolve_tx_id',
+    'evidence_hash',
+    'token_id',
+    'serial_number',
+    'decision_inputs_hash',
+    'hbar_transfer_tx_id',
+    'hcs_receipt_tx_id',
+    'access_token_id',
+    'access_serial',
+    'verification',
+    'payment_verification',
+  ];
+  return Object.fromEntries(
+    keep
+      .filter((k) => payload[k] !== undefined)
+      .map((k) => {
+        const v = payload[k];
+        return [
+          k,
+          typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v === null
+            ? v
+            : JSON.stringify(v).slice(0, 160),
+        ];
+      }),
+  );
+}
+
 /**
  * Best-effort HCS notarization for a market event. The event row is the
  * visible state machine: pending → anchored | failed | skipped. A failure
- * must remain inspectable instead of silently disappearing.
+ * must remain inspectable instead of silently disappearing. HCS messages are
+ * small; when a rich payload would exceed the practical message budget, the
+ * anchored message carries a canonical payload hash plus key identifiers.
  */
 export async function notarizeMarketEvent(eventId: string): Promise<void> {
   const event = await getMarketEvent(eventId);
@@ -670,26 +762,36 @@ export async function notarizeMarketEvent(eventId: string): Promise<void> {
   }
 
   try {
-    const result = await hederaProofService.writeHcsMessage(
-      {
-        kind: 'lenitnes-market-event',
-        version: 1,
-        event_type: event.event_type,
-        event_id: event.id,
-        seller_id: event.seller_id,
-        seller_slug: event.seller_slug ?? null,
-        listing_id: event.listing_id,
-        listing_slug: event.listing_slug ?? null,
-        seller_signal_id: event.seller_signal_id,
-        payment_reference: event.payment_reference,
-        payload: event.payload,
-        created_at: event.created_at,
-      },
-      {
-        topicId,
-        memo: `LENITNES market ${event.event_type}`,
-      },
-    );
+    const payloadHash = marketPayloadHash(event.payload);
+    const baseMessage = {
+      kind: 'lenitnes-market-event',
+      version: 1,
+      event_type: event.event_type,
+      event_id: event.id,
+      seller_id: event.seller_id,
+      seller_slug: event.seller_slug ?? null,
+      listing_id: event.listing_id,
+      listing_slug: event.listing_slug ?? null,
+      seller_signal_id: event.seller_signal_id,
+      payment_reference: event.payment_reference,
+      payload_sha256: payloadHash,
+      created_at: event.created_at,
+    };
+    const fullMessage = { ...baseMessage, payload: event.payload };
+    const message =
+      Buffer.byteLength(JSON.stringify(fullMessage), 'utf8') <= 950
+        ? fullMessage
+        : {
+            ...baseMessage,
+            payload: compactPayloadForHcs(event.payload),
+            payload_omitted: true,
+            payload_canonicalization:
+              'sha256 over recursively key-sorted JSON; full payload in market_events API',
+          };
+    const result = await hederaProofService.writeHcsMessage(message, {
+      topicId,
+      memo: `LENITNES market ${event.event_type}`,
+    });
 
     if (!result.hederaTxId) {
       await markEventHcs(eventId, 'failed', null, 'hcs_write_returned_no_transaction_id');
@@ -836,15 +938,12 @@ export function buildLedgerRevenue(input: {
 
 export async function getMarketLedger(): Promise<MarketLedger> {
   const operatorId = config.hedera.operatorId ?? '';
-  const { rows: known } = await query<{ account_id: string }>(`
-    SELECT DISTINCT buyer_account_id AS account_id FROM market_access_grants
-     UNION
-    SELECT DISTINCT participant_account_id FROM market_challenge_positions
-  `);
+  // Internal/common-control accounts must be configured explicitly. Owning an
+  // access pass or joining a challenge is market participation, not evidence
+  // that the participant is builder-controlled; inferring it would make real
+  // external revenue impossible to represent.
   const configured = config.marketAccess.internalPayers ?? [];
-  const internalPayers = [
-    ...new Set([operatorId, ...configured, ...known.map((r) => r.account_id)].filter(Boolean)),
-  ];
+  const internalPayers = [...new Set([operatorId, ...configured].filter(Boolean))];
 
   const { rows: rev } = await query<{
     trades: string;
