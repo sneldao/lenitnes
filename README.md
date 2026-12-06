@@ -21,6 +21,8 @@ The canonical production evidence is the public exchange and the end-to-end chal
 
 The honest boundary matters: the x402 payment rail, HCS anchoring, scorecard machinery, and a thin marketplace slice predate the event. The in-window work is the economically active market layer: HTS access credentials and delegation, autonomous buyer/challenge decisions with model evidence, chain-verified position/payout indexing, seller underwriting, resolution-evidence capture, and the public underwriting tape. The resolver is trusted/operator-controlled for the hackathon; market participants are builder-controlled unless explicitly labeled external; external revenue is not claimed.
 
+Production verification snapshot: implementation commit `f999197` is deployed; API health is ok; `/exchange` and the canonical challenge page return public HTTP 200; API tests are 406/406 passing; all workspace typechecks pass. The ledger reports 0.6 HBAR revenue, all explicitly internal, with external revenue still zero.
+
 ## The loop
 
 1. **DETECT** — typed commit detectors gate every signal; news is corroboration only, never the primary signal.

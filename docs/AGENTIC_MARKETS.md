@@ -61,10 +61,16 @@ NO staking, model-decision metadata, mirror-verified position indexing,
 evidence-hashed resolution, chain-derived winner payout indexing, and a
 public challenge surface. The canonical production run is challenge
 `450206f4-2d3a-4bb9-86c6-80c8db7fbc11` with evidence artifact
-`docs/evidence/challenge-resolution-prod-2026-12-06.json`. The resolver is
-still trusted/operator-controlled and participation is honestly labeled as
-builder-controlled unless external; those are explicit limitations, not
-hidden decentralization claims.
+`docs/evidence/challenge-resolution-prod-2026-12-06.json`. The autonomous
+buyer also has a clean production manifest at
+`docs/evidence/buyer-manifest-prod-2026-12-06-final.json`: Qwen selected the
+listing, x402 settled, HTS serial 4 ownership was mirror-verified, and access
+reuse succeeded. Production implementation commit `f999197` was deployed and
+verified with API health plus public `/exchange`/challenge-page HTTP 200s;
+API tests were 406/406 passing and all workspace typechecks passed. The
+resolver is still trusted/operator-controlled and participation is honestly
+labeled as builder-controlled unless external; those are explicit
+limitations, not hidden decentralization claims.
 
 ## Boundary for the submission form
 

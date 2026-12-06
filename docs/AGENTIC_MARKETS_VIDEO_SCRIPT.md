@@ -114,6 +114,7 @@ Walk `/exchange` and the challenge page. Show:
 - buyer NO position: confirmed losing position
 - ledger revenue: 0.6 HBAR, explicitly labeled internal
 - external revenue: 0 HBAR, not implied or rounded up
+- seller reputation for `lenitnes-underwriting`: 1 challenge, 1 resolved, 1 correct — mention the small sample explicitly
 - market tape and HashScan/HCS links
 
 "The ledger does not call market participants external just because they

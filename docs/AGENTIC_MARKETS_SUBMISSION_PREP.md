@@ -11,7 +11,7 @@ Use this section over the older working table wherever values conflict.
 
 | Artifact                    | Canonical value                                                                                                    |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Final implementation head   | final `HEAD` at submission time; canonical evidence is packaged in the pushed Dec 6 commits                        |
+| Deployed implementation     | `f999197` deployed to production; use final documentation `HEAD` for the repo link at submission time              |
 | Public exchange             | https://lenitnes.persidian.com/exchange                                                                            |
 | Canonical challenge         | https://lenitnes.persidian.com/exchange/challenges/450206f4-2d3a-4bb9-86c6-80c8db7fbc11                            |
 | Evidence artifact           | `docs/evidence/challenge-resolution-prod-2026-12-06.json`                                                          |
@@ -36,6 +36,9 @@ Use this section over the older working table wherever values conflict.
 | Access-pass delegation      | serial 3 transferred to `0.0.11753789`; delegate HTTP 200, original buyer HTTP 403                                 |
 | Delegation tx               | https://hashscan.io/testnet/transaction/0.0.9137770@1796515336.001309214                                           |
 | Ledger posture              | revenue 0.6 HBAR, all explicitly internal; external revenue 0 HBAR and not claimed                                 |
+| Production verification     | API `/health/ready` ok after deploy; `/exchange` and canonical challenge page public HTTP 200                      |
+| Code verification           | API tests 406/406 passing; API/web/types typecheck passing                                                         |
+| Seller challenge reputation | `lenitnes-underwriting`: 1 challenge, 1 resolved, 1 correct, accuracy 1.0 (small sample, not overclaimed)          |
 | Resolver limitation         | trusted operator resolver, not decentralized                                                                       |
 | Participant limitation      | challenge participants are builder-controlled demo agents unless explicitly labeled otherwise                      |
 
