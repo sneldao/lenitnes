@@ -841,8 +841,9 @@ export async function getMarketLedger(): Promise<MarketLedger> {
      UNION
     SELECT DISTINCT participant_account_id FROM market_challenge_positions
   `);
+  const configured = config.marketAccess.internalPayers ?? [];
   const internalPayers = [
-    ...new Set([operatorId, ...known.map((r) => r.account_id)].filter(Boolean)),
+    ...new Set([operatorId, ...configured, ...known.map((r) => r.account_id)].filter(Boolean)),
   ];
 
   const { rows: rev } = await query<{

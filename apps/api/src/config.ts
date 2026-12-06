@@ -83,6 +83,10 @@ export const config = {
     contractAddress: env.CHALLENGE_CONTRACT_ADDRESS,
     minStakeTinybar: env.CHALLENGE_MIN_STAKE_TINYBAR,
     resolverAccountId: env.CHALLENGE_RESOLVER_ACCOUNT_ID || env.HEDERA_OPERATOR_ID,
+    internalPayers: (env.MARKET_INTERNAL_PAYERS ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
   },
 
   tinyfish: {

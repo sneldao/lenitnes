@@ -268,6 +268,9 @@ export const envSchema = z
     CHALLENGE_CONTRACT_ADDRESS: evmAddress.default(''),
     CHALLENGE_MIN_STAKE_TINYBAR: intFromString(1).default(100_000),
     CHALLENGE_RESOLVER_ACCOUNT_ID: z.string().optional().default(''),
+    // Comma-separated payer account IDs that are ours (pre-window x402 payer
+    // wallets, market-maker accounts). Ledger counts them as internal/demo.
+    MARKET_INTERNAL_PAYERS: z.string().optional().default('0.0.9832906'),
 
     // ── EVM / per-chain ──
     ARBITRUM_CHAIN_ID: intFromString().default(421614),
