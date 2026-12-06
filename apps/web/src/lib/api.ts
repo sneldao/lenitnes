@@ -678,8 +678,44 @@ export interface MarketChallenge {
   resolutionDeadline: string;
   contractId?: string | null;
   contractAddress?: string | null;
+  createTxId?: string | null;
   status: string;
   outcome?: string | null;
+  yesPoolTinybar?: string;
+  noPoolTinybar?: string;
+  positionCount?: number;
+}
+
+export interface MarketLedger {
+  revenue: {
+    trades: number;
+    revenueTinybar: string;
+    revenueHbar: string;
+    internalHbar: string;
+    externalHbar: string;
+    externalTrades: number;
+    internalPayers: string[];
+  };
+  stakes: {
+    yesPoolHbar: string;
+    noPoolHbar: string;
+    paidOutHbar: string;
+    openChallenges: number;
+    resolvedChallenges: number;
+    positions: number;
+  };
+  passes: { issued: number; grants: number };
+  hcs: { anchoredEvents: number };
+  byListing: Array<{ slug: string; title: string; trades: number; revenueHbar: string }>;
+  revenueSeries: number[];
+  recentPayouts: Array<{
+    challengeId: string;
+    participantAccountId: string;
+    side: string;
+    payoutHbar: string;
+    payoutTxId: string | null;
+    claimedAt: string;
+  }>;
 }
 
 export interface MarketChallengeDetail {
@@ -839,6 +875,7 @@ export const api = {
     ),
   getMarketChallenge: (id: string) =>
     reqCamel<MarketChallengeDetail>(`/market/challenges/${encodeURIComponent(id)}`),
+  getMarketLedger: () => reqCamel<MarketLedger>('/market/ledger'),
 };
 
 // Backwards-compatible re-exports for old callers that imported

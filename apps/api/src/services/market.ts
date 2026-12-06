@@ -769,3 +769,208 @@ export async function recordTradeSettlement(input: {
   await notarizeMarketEvent(eventId);
   return eventId;
 }
+
+// ── Public P&L / treasury ledger (read-only) ────────────────────
+// Internal vs external split: any payer that holds our access passes or
+// challenge positions (plus the operator) is a known demo counterparty.
+// External revenue is the Most Profitable signal; everything else is
+// labeled demo rather than implied.
+export interface MarketLedger {
+  revenue: {
+    trades: number;
+    revenue_tinybar: string;
+    revenue_hbar: string;
+    internal_hbar: string;
+    external_hbar: string;
+    external_trades: number;
+    internal_payers: string[];
+  };
+  stakes: {
+    yes_pool_hbar: string;
+    no_pool_hbar: string;
+    paid_out_hbar: string;
+    open_challenges: number;
+    resolved_challenges: number;
+    positions: number;
+  };
+  passes: { issued: number; grants: number };
+  hcs: { anchored_events: number };
+  by_listing: Array<{
+    slug: string;
+    title: string;
+    trades: number;
+    revenue_hbar: string;
+  }>;
+  /** Cumulative market-feed revenue in HBAR, oldest → newest (sparkline). */
+  revenue_series: number[];
+  recent_payouts: Array<{
+    challenge_id: string;
+    participant_account_id: string;
+    side: string;
+    payout_hbar: string;
+    payout_tx_id: string | null;
+    claimed_at: string;
+  }>;
+}
+
+/** Pure revenue split (unit-tested): external = total − internal. */
+export function buildLedgerRevenue(input: {
+  trades: number;
+  revenueTinybar: bigint;
+  internalTinybar: bigint;
+  externalTrades: number;
+  internalPayers: string[];
+}): MarketLedger['revenue'] {
+  const total = input.revenueTinybar;
+  const internal = input.internalTinybar > total ? total : input.internalTinybar;
+  return {
+    trades: input.trades,
+    revenue_tinybar: total.toString(),
+    revenue_hbar: tinybarToHbarString(total),
+    internal_hbar: tinybarToHbarString(internal),
+    external_hbar: tinybarToHbarString(total - internal),
+    external_trades: input.externalTrades,
+    internal_payers: input.internalPayers,
+  };
+}
+
+export async function getMarketLedger(): Promise<MarketLedger> {
+  const operatorId = config.hedera.operatorId ?? '';
+  const { rows: known } = await query<{ account_id: string }>(`
+    SELECT DISTINCT buyer_account_id AS account_id FROM market_access_grants
+     UNION
+    SELECT DISTINCT participant_account_id FROM market_challenge_positions
+  `);
+  const internalPayers = [
+    ...new Set([operatorId, ...known.map((r) => r.account_id)].filter(Boolean)),
+  ];
+
+  const { rows: rev } = await query<{
+    trades: string;
+    revenue_tinybar: string;
+    internal_tinybar: string;
+    external_trades: string;
+  }>(
+    `SELECT COUNT(*)::text AS trades,
+            COALESCE(SUM(amount_tinybar), 0)::text AS revenue_tinybar,
+            COALESCE(SUM(amount_tinybar) FILTER (WHERE payer = ANY ($1)), 0)::text AS internal_tinybar,
+            COUNT(*) FILTER (WHERE NOT (payer = ANY ($1)))::text AS external_trades
+       FROM x402_payments
+      WHERE settlement_status = 'settled'
+        AND resource LIKE '/market/listings/%/feed'`,
+    [internalPayers],
+  );
+  const r = rev[0] ?? {
+    trades: '0',
+    revenue_tinybar: '0',
+    internal_tinybar: '0',
+    external_trades: '0',
+  };
+  const revenueTiny = BigInt(r.revenue_tinybar);
+  const internalTiny = BigInt(r.internal_tinybar);
+
+  const { rows: byListing } = await query<{
+    slug: string;
+    title: string;
+    trades: string;
+    revenue_tinybar: string;
+  }>(
+    `SELECT l.slug, l.title, COUNT(p.*)::text AS trades,
+            COALESCE(SUM(p.amount_tinybar), 0)::text AS revenue_tinybar
+       FROM x402_payments p
+       JOIN market_listings l
+         ON p.resource = '/market/listings/' || l.slug || '/feed'
+      WHERE p.settlement_status = 'settled'
+      GROUP BY l.slug, l.title ORDER BY SUM(p.amount_tinybar) DESC`,
+  );
+
+  const { rows: st } = await query<{
+    yes_tinybar: string;
+    no_tinybar: string;
+    paid_tinybar: string;
+    positions: string;
+  }>(
+    `SELECT COALESCE(SUM(amount_tinybar) FILTER (WHERE side = 'yes' AND status <> 'failed'), 0)::text AS yes_tinybar,
+            COALESCE(SUM(amount_tinybar) FILTER (WHERE side = 'no' AND status <> 'failed'), 0)::text AS no_tinybar,
+            COALESCE(SUM(payout_amount_tinybar) FILTER (WHERE status = 'claimed'), 0)::text AS paid_tinybar,
+            COUNT(*) FILTER (WHERE status <> 'failed')::text AS positions
+       FROM market_challenge_positions`,
+  );
+  const { rows: ch } = await query<{
+    open_challenges: string;
+    resolved_challenges: string;
+  }>(
+    `SELECT COUNT(*) FILTER (WHERE status = 'open')::text AS open_challenges,
+            COUNT(*) FILTER (WHERE status = 'resolved')::text AS resolved_challenges
+       FROM market_challenges`,
+  );
+  const s = st[0] ?? { yes_tinybar: '0', no_tinybar: '0', paid_tinybar: '0', positions: '0' };
+  const c = ch[0] ?? { open_challenges: '0', resolved_challenges: '0' };
+
+  const { rows: passes } = await query<{ issued: string; grants: string }>(`
+    SELECT COUNT(*) FILTER (WHERE status = 'issued')::text AS issued,
+           COUNT(*)::text AS grants FROM market_access_grants`);
+  const { rows: hcs } = await query<{ anchored: string }>(`
+    SELECT COUNT(*)::text AS anchored FROM market_events WHERE hcs_status = 'anchored'`);
+  const { rows: series } = await query<{ amount_tinybar: string }>(`
+    SELECT amount_tinybar::text FROM x402_payments
+     WHERE settlement_status = 'settled'
+       AND resource LIKE '/market/listings/%/feed'
+     ORDER BY created_at ASC LIMIT 200`);
+  let cumulative = 0;
+  const revenueSeries = series.map((row) => {
+    cumulative += Number(row.amount_tinybar) / 100_000_000;
+    return Math.round(cumulative * 1e8) / 1e8;
+  });
+  const { rows: payouts } = await query<{
+    challenge_id: string;
+    participant_account_id: string;
+    side: string;
+    payout_amount_tinybar: string | null;
+    payout_tx_id: string | null;
+    updated_at: string;
+  }>(
+    `SELECT challenge_id, participant_account_id, side, payout_amount_tinybar,
+            payout_tx_id, updated_at
+       FROM market_challenge_positions
+      WHERE status = 'claimed' ORDER BY updated_at DESC LIMIT 10`,
+  );
+
+  return {
+    revenue: buildLedgerRevenue({
+      trades: Number(r.trades),
+      revenueTinybar: revenueTiny,
+      internalTinybar: internalTiny,
+      externalTrades: Number(r.external_trades),
+      internalPayers,
+    }),
+    stakes: {
+      yes_pool_hbar: tinybarToHbarString(s.yes_tinybar),
+      no_pool_hbar: tinybarToHbarString(s.no_tinybar),
+      paid_out_hbar: tinybarToHbarString(s.paid_tinybar ?? '0'),
+      open_challenges: Number(c.open_challenges),
+      resolved_challenges: Number(c.resolved_challenges),
+      positions: Number(s.positions),
+    },
+    passes: {
+      issued: Number(passes[0]?.issued ?? '0'),
+      grants: Number(passes[0]?.grants ?? '0'),
+    },
+    hcs: { anchored_events: Number(hcs[0]?.anchored ?? '0') },
+    by_listing: byListing.map((row) => ({
+      slug: row.slug,
+      title: row.title,
+      trades: Number(row.trades),
+      revenue_hbar: tinybarToHbarString(row.revenue_tinybar),
+    })),
+    revenue_series: revenueSeries,
+    recent_payouts: payouts.map((p) => ({
+      challenge_id: p.challenge_id,
+      participant_account_id: p.participant_account_id,
+      side: p.side,
+      payout_hbar: tinybarToHbarString(p.payout_amount_tinybar ?? '0'),
+      payout_tx_id: p.payout_tx_id,
+      claimed_at: p.updated_at,
+    })),
+  };
+}

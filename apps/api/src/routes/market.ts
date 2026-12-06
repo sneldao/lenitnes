@@ -30,6 +30,7 @@ import {
   notarizeMarketEvent,
   recordTradeSettlement,
   recordMarketEvent,
+  getMarketLedger,
   hbarToTinybarExact,
   tinybarToHbarString,
   type MarketSellerRow,
@@ -297,6 +298,12 @@ marketRouter.post(
 marketRouter.get('/events', async (req, res) => {
   const limit = Math.min(Number(req.query.limit ?? 50), 200);
   res.json(await listRecentMarketEvents(limit));
+});
+
+// GET /market/ledger — public P&L / treasury evidence (read-only).
+// Internal vs external revenue is labeled, never implied.
+marketRouter.get('/ledger', async (_req, res) => {
+  res.json(await getMarketLedger());
 });
 
 async function resolveListingPrice(req: Request) {

@@ -24,6 +24,10 @@ export interface ChallengeRow {
   create_tx_id: string | null;
   status: string;
   outcome: string | null;
+  /** Pool aggregates (list view only): present when listed, absent on legacy selects. */
+  yes_pool_tinybar?: string;
+  no_pool_tinybar?: string;
+  position_count?: number;
 }
 
 export interface ChallengePositionRow {
@@ -170,11 +174,26 @@ export async function createChallenge(input: {
   return { challenge, eventId };
 }
 
+const CHALLENGE_POOL_SELECT = `
+  SELECT c.*,
+         COALESCE(p.yes_pool_tinybar, 0)::text AS yes_pool_tinybar,
+         COALESCE(p.no_pool_tinybar, 0)::text AS no_pool_tinybar,
+         COALESCE(p.position_count, 0)::int AS position_count
+    FROM market_challenges c
+    LEFT JOIN LATERAL (
+      SELECT SUM(amount_tinybar) FILTER (WHERE side = 'yes' AND status <> 'failed') AS yes_pool_tinybar,
+             SUM(amount_tinybar) FILTER (WHERE side = 'no' AND status <> 'failed') AS no_pool_tinybar,
+             COUNT(*) FILTER (WHERE status <> 'failed')::int AS position_count
+        FROM market_challenge_positions pos
+       WHERE pos.challenge_id = c.id
+    ) p ON true
+`;
+
 export async function listChallenges(status?: string): Promise<ChallengeRow[]> {
   const { rows } = await query<ChallengeRow>(
     status
-      ? `SELECT * FROM market_challenges WHERE status = $1 ORDER BY created_at DESC`
-      : `SELECT * FROM market_challenges ORDER BY created_at DESC`,
+      ? `${CHALLENGE_POOL_SELECT} WHERE c.status = $1 ORDER BY c.created_at DESC`
+      : `${CHALLENGE_POOL_SELECT} ORDER BY c.created_at DESC`,
     status ? [status] : [],
   );
   return rows;
