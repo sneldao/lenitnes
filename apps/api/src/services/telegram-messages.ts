@@ -286,3 +286,123 @@ export async function broadcastVerdictBatch(items: VerdictBroadcastItem[]): Prom
     }
   }
 }
+
+// ─────────────────────────────────────────────────────────────
+// [exchange] — agentic market broadcasts. Same instrument voice as
+// [markets]/[research]: lead with the verdict, then evidence, then
+// deep links. Contract is truth for pools; DB is the index.
+// ─────────────────────────────────────────────────────────────
+
+const EXCHANGE_TAG = '🏪 LENITNES[exchange]';
+
+function hashscanTx(txId: string | null | undefined): string | null {
+  if (!txId) return null;
+  return `https://hashscan.io/testnet/transaction/${encodeURIComponent(txId)}`;
+}
+
+export interface MarketTradeBroadcastInput {
+  sellerSlug: string;
+  listingSlug: string;
+  listingTitle?: string | null;
+  payer: string;
+  amountHbar: string;
+  hederaTxId: string;
+  hcsTxId?: string | null;
+}
+
+export function formatMarketTradeMessage(input: MarketTradeBroadcastInput): string {
+  const lines = [
+    `${EXCHANGE_TAG} · feed purchased · ${input.amountHbar} ℏ`,
+    `📦 ${input.sellerSlug}/${input.listingSlug}${input.listingTitle ? ` — ${input.listingTitle.slice(0, 80)}` : ''}`,
+    `💳 buyer ${input.payer}`,
+    '',
+  ];
+  const txUrl = hashscanTx(input.hederaTxId);
+  if (txUrl) lines.push(`⛓ Settlement · ${txUrl}`);
+  const hcsUrl = hashscanTx(input.hcsTxId);
+  if (hcsUrl) lines.push(`🪶 Receipt anchored · ${hcsUrl}`);
+  lines.push('', `🔗 ${config.webOrigin}/exchange/sellers/${input.sellerSlug}`);
+  return lines.join('\n');
+}
+
+export interface ChallengeCreatedBroadcastInput {
+  challengeId: string;
+  statement: string;
+  claimHash: string;
+  closeTime: string;
+  contractId?: string | null;
+  sellerSlug?: string | null;
+}
+
+export function formatChallengeCreatedMessage(input: ChallengeCreatedBroadcastInput): string {
+  const lines = [
+    `${EXCHANGE_TAG} · challenge opened`,
+    `⚖️ "${input.statement.slice(0, 140)}${input.statement.length > 140 ? '…' : ''}"`,
+    `⏱ Staking closes ${formatUtcShort(input.closeTime)}`,
+  ];
+  if (input.contractId)
+    lines.push(`📜 Contract ${input.contractId} · claim ${input.claimHash.slice(0, 12)}…`);
+  lines.push('', `🔗 ${config.webOrigin}/exchange/challenges/${input.challengeId}`);
+  return lines.join('\n');
+}
+
+export interface ChallengeStakeBroadcastInput {
+  challengeId: string;
+  statement?: string | null;
+  side: 'yes' | 'no';
+  amountHbar: string;
+  participant: string;
+  stakeTxId: string;
+}
+
+export function formatChallengeStakeMessage(input: ChallengeStakeBroadcastInput): string {
+  const side = input.side.toUpperCase();
+  const lines = [
+    `${EXCHANGE_TAG} · stake · ${side} · ${input.amountHbar} ℏ`,
+    `👤 ${input.participant}`,
+  ];
+  if (input.statement)
+    lines.push(`⚖️ "${input.statement.slice(0, 120)}${input.statement.length > 120 ? '…' : ''}"`);
+  const txUrl = hashscanTx(input.stakeTxId);
+  if (txUrl) lines.push(`⛓ Stake · ${txUrl}`);
+  lines.push('', `🔗 ${config.webOrigin}/exchange/challenges/${input.challengeId}`);
+  return lines.join('\n');
+}
+
+export interface ChallengeResolvedBroadcastInput {
+  challengeId: string;
+  statement?: string | null;
+  outcome: string;
+  evidenceHash?: string | null;
+  resolveTxId?: string | null;
+}
+
+export function formatChallengeResolvedMessage(input: ChallengeResolvedBroadcastInput): string {
+  const lines = [`${EXCHANGE_TAG} · challenge resolved · ${input.outcome.toUpperCase()} wins`];
+  if (input.statement)
+    lines.push(`⚖️ "${input.statement.slice(0, 120)}${input.statement.length > 120 ? '…' : ''}"`);
+  if (input.evidenceHash) lines.push(`📋 Evidence ${input.evidenceHash.slice(0, 18)}…`);
+  const txUrl = hashscanTx(input.resolveTxId);
+  if (txUrl) lines.push(`⛓ Resolve · ${txUrl}`);
+  lines.push('', `🔗 ${config.webOrigin}/exchange/challenges/${input.challengeId}`);
+  return lines.join('\n');
+}
+
+export interface ChallengePayoutBroadcastInput {
+  challengeId: string;
+  participant: string;
+  side: string;
+  payoutHbar: string;
+  payoutTxId?: string | null;
+}
+
+export function formatChallengePayoutMessage(input: ChallengePayoutBroadcastInput): string {
+  const lines = [
+    `${EXCHANGE_TAG} · payout claimed · ${input.payoutHbar} ℏ → ${input.participant}`,
+    `🏆 side ${input.side.toUpperCase()}`,
+  ];
+  const txUrl = hashscanTx(input.payoutTxId);
+  if (txUrl) lines.push(`⛓ Payout · ${txUrl}`);
+  lines.push('', `🔗 ${config.webOrigin}/exchange/challenges/${input.challengeId}`);
+  return lines.join('\n');
+}

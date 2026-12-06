@@ -414,21 +414,23 @@ suspect the channel isn't wired.
 
 ---
 
-## Public Telegram format (2026-07-11, updated 2026-08-16)
+## Public Telegram format (2026-07-11, updated 2026-08-16, 2026-12-06)
 
 Implementation: `apps/api/src/services/telegram-messages.ts`
-(signal posts: `apps/api/src/services/notify.ts`, daily digest:
-`apps/api/src/services/watch-report.ts`).
+(signal posts + `[exchange]` posts: `apps/api/src/services/notify.ts`,
+daily digest: `apps/api/src/services/watch-report.ts`).
 
-### Every public message is vertical-tagged (2026-08-16)
+### Every public message is vertical-tagged (2026-08-16, +exchange 2026-12-06)
 
-The channel speaks for one instrument, two oracles — so every
+The channel speaks for one instrument, three surfaces — so every
 message carries its vertical, matching the web tags:
 
 - `🛡️ LENITNES[markets] · …` — trades, TP/SL closes, verdicts,
   watchlist entries on code monitors
 - `🔬 LENITNES[research] · …` — integrity alerts, watchlist
   entries on science monitors
+- `🏪 LENITNES[exchange] · …` — feed purchases, challenge opens,
+  stakes, resolutions, payout claims (contract is truth for pools)
 - Watchlist-entry posts are plain text (no HTML — `sendTelegram`
   posts without `parse_mode`, so `<b>` tags used to leak literally).
 
@@ -443,7 +445,23 @@ Posted whether anything fired or not — quiet days read as
   movers, trade count, book line
 - `[research]`: 24h/7d judgments, alerts committed, confirmed
   record events, top judgment with deep link
-- Stat strip + deep links to both scorecards and `/reasoning`
+- `[exchange]`: feed purchases + revenue (external labeled), open/resolved
+  challenges, top listing, latest payout, deep link to `/exchange`
+  (fail-soft — a ledger read failure skips the section, never the post)
+- Stat strip + deep links to both scorecards, `/exchange`, `/reasoning`
+
+### [exchange] broadcasts (2026-12-06)
+
+Best-effort, never throw — the market write is the truth, Telegram
+is the megaphone. All carry HashScan links + `/exchange` deep links:
+
+- Feed purchased: seller/listing, buyer, ℏ amount, settlement tx,
+  receipt HCS tx when present
+- Challenge opened: statement (≤140 chars), staking close, contract +
+  claim hash, link to `/exchange/challenges/:id`
+- Stake: YES/NO side, ℏ amount, participant, stake tx
+- Resolved: winning side, evidence hash, resolve tx (via `markResolved`)
+- Payout claimed: ℏ amount → participant, side, payout tx
 
 ### New signal broadcast (above-threshold trades)
 

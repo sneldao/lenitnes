@@ -206,8 +206,9 @@ export async function buildWatchReport(): Promise<string> {
   const activeCount = monitorRows.length;
 
   // ── Lead: the instrument, not a vertical ──
-  // One engine, two oracles: the loop, the notarization, and the
-  // grading discipline are the identity. Vertical sections follow.
+  // One engine, three surfaces (markets / research / exchange): the loop,
+  // the notarization, and the grading discipline are the identity.
+  // Vertical sections follow.
   lines.push(`🛡️ LENITNES · daily · ${today}`);
   lines.push(
     `${totalSignals} judgments scored · ${notarized} notarized (HCS) · ${activeCount} monitors · ${groupsTotal} repos`,
@@ -287,13 +288,44 @@ export async function buildWatchReport(): Promise<string> {
   }
   lines.push('');
 
-  // ── One-line stat strip + deep links, both verticals ──
+  // ── [exchange] — the underwriting layer, same loop ──────────
+  // Fail soft: a ledger read failure must not kill the daily post.
+  try {
+    const { getMarketLedger } = await import('./market.js');
+    const ledger = await getMarketLedger();
+    const rev = ledger.revenue;
+    const st = ledger.stakes;
+    lines.push(
+      `[exchange] · ${rev.trades} feed purchase(s) · ${rev.revenue_hbar} ℏ revenue (${rev.external_hbar} external) · ${st.open_challenges} open / ${st.resolved_challenges} resolved challenges`,
+    );
+    const topListing = ledger.by_listing[0];
+    if (topListing && topListing.trades > 0) {
+      lines.push(
+        `   📦 ${topListing.slug} · ${topListing.trades} purchase(s) · ${topListing.revenue_hbar} ℏ`,
+      );
+    }
+    const payout = ledger.recent_payouts[0];
+    if (payout) {
+      lines.push(
+        `   🏆 payout ${payout.payout_hbar} ℏ → ${payout.participant_account_id} (side ${payout.side.toUpperCase()})`,
+      );
+    }
+    if (rev.trades === 0 && st.positions === 0) {
+      lines.push(`   💤 no market activity yet — order book open`);
+    }
+    lines.push(`   🔗 ${config.webOrigin}/exchange`);
+  } catch (err) {
+    logger.warn({ err }, 'watch report: exchange ledger section skipped');
+  }
+  lines.push('');
+
+  // ── One-line stat strip + deep links, all verticals ──
   lines.push(
     `📊 ${totalSignals} scored · ${notarized} notarized · ${last24hSignals} new (24h) · ${checks24h} checks (24h)`,
   );
   lines.push('');
   lines.push(
-    `🔗 ${config.webOrigin}/scorecard?domain=markets · ${config.webOrigin}/scorecard?domain=research\n🔗 ${config.webOrigin}/reasoning`,
+    `🔗 ${config.webOrigin}/scorecard?domain=markets · ${config.webOrigin}/scorecard?domain=research\n🔗 ${config.webOrigin}/exchange · ${config.webOrigin}/reasoning`,
   );
 
   return lines.join('\n');

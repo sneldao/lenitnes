@@ -421,6 +421,99 @@ export function buildOutcomeWindows(detectedAt: string): { t1h: string; t1d: str
   };
 }
 
+// ─────────────────────────────────────────────────────────────
+// [exchange] broadcasts — best-effort, never throw. Market writes
+// stay public and inspectable even when Telegram is unconfigured.
+// ─────────────────────────────────────────────────────────────
+
+async function broadcastExchangeMessage(
+  kind: string,
+  message: string,
+  fields: Record<string, unknown>,
+): Promise<string | null> {
+  if (!config.telegram.botToken || !config.telegram.publicChannelId) {
+    logger.warn({ kind, ...fields }, 'telegram not configured — exchange broadcast skipped');
+    return null;
+  }
+  try {
+    await sendTelegram(config.telegram.publicChannelId, message);
+    logger.info({ kind, ...fields }, 'exchange broadcast to telegram');
+    return message;
+  } catch (err) {
+    logger.error({ err, kind, ...fields }, 'exchange telegram broadcast failed');
+    return null;
+  }
+}
+
+export async function broadcastMarketTrade(input: {
+  sellerSlug: string;
+  listingSlug: string;
+  listingTitle?: string | null;
+  payer: string;
+  amountHbar: string;
+  hederaTxId: string;
+  hcsTxId?: string | null;
+}): Promise<string | null> {
+  const { formatMarketTradeMessage } = await import('./telegram-messages.js');
+  return broadcastExchangeMessage('trade_settled', formatMarketTradeMessage(input), {
+    listing: input.listingSlug,
+  });
+}
+
+export async function broadcastChallengeCreated(input: {
+  challengeId: string;
+  statement: string;
+  claimHash: string;
+  closeTime: string;
+  contractId?: string | null;
+  sellerSlug?: string | null;
+}): Promise<string | null> {
+  const { formatChallengeCreatedMessage } = await import('./telegram-messages.js');
+  return broadcastExchangeMessage('challenge_created', formatChallengeCreatedMessage(input), {
+    challengeId: input.challengeId,
+  });
+}
+
+export async function broadcastChallengeStake(input: {
+  challengeId: string;
+  statement?: string | null;
+  side: 'yes' | 'no';
+  amountHbar: string;
+  participant: string;
+  stakeTxId: string;
+}): Promise<string | null> {
+  const { formatChallengeStakeMessage } = await import('./telegram-messages.js');
+  return broadcastExchangeMessage('challenge_position_staked', formatChallengeStakeMessage(input), {
+    challengeId: input.challengeId,
+  });
+}
+
+export async function broadcastChallengeResolved(input: {
+  challengeId: string;
+  statement?: string | null;
+  outcome: string;
+  evidenceHash?: string | null;
+  resolveTxId?: string | null;
+}): Promise<string | null> {
+  const { formatChallengeResolvedMessage } = await import('./telegram-messages.js');
+  return broadcastExchangeMessage('challenge_resolved', formatChallengeResolvedMessage(input), {
+    challengeId: input.challengeId,
+  });
+}
+
+export async function broadcastChallengePayout(input: {
+  challengeId: string;
+  participant: string;
+  side: string;
+  payoutHbar: string;
+  payoutTxId?: string | null;
+}): Promise<string | null> {
+  const { formatChallengePayoutMessage } = await import('./telegram-messages.js');
+  return broadcastExchangeMessage('challenge_payout_claimed', formatChallengePayoutMessage(input), {
+    challengeId: input.challengeId,
+  });
+}
+
 /**
  * Broadcast an above-threshold signal to the public Telegram channel.
  * Best-effort: logs failures but does not throw. Returns the message

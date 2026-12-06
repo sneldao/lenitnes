@@ -4,6 +4,11 @@ import {
   formatPriceMoveNarrative,
   formatSingleVerdictMessage,
   formatVerdictDigestMessage,
+  formatMarketTradeMessage,
+  formatChallengeCreatedMessage,
+  formatChallengeStakeMessage,
+  formatChallengeResolvedMessage,
+  formatChallengePayoutMessage,
   type VerdictBroadcastItem,
 } from '../src/services/telegram-messages.js';
 
@@ -65,6 +70,65 @@ describe('formatVerdictDigestMessage', () => {
     expect(msg).toContain('2 calls matured');
     expect(msg).toContain('①');
     expect(msg).toContain('②');
+  });
+});
+
+describe('[exchange] broadcasts', () => {
+  it('formats a feed purchase with settlement + exchange links', () => {
+    const msg = formatMarketTradeMessage({
+      sellerSlug: 'acme',
+      listingSlug: 'hb-signal',
+      listingTitle: 'HBAR momentum feed',
+      payer: '0.0.123',
+      amountHbar: '0.5',
+      hederaTxId: '0.0.123@123.456',
+      hcsTxId: '0.0.123@123.457',
+    });
+    expect(msg).toContain('LENITNES[exchange]');
+    expect(msg).toContain('feed purchased');
+    expect(msg).toContain('acme/hb-signal');
+    expect(msg).toContain('hashscan.io');
+    expect(msg).toContain('/exchange/sellers/acme');
+  });
+
+  it('formats challenge lifecycle messages with claim links', () => {
+    const created = formatChallengeCreatedMessage({
+      challengeId: 'c1',
+      statement: 'HBAR closes above $0.20 on Dec 7',
+      claimHash: '0xabc123def456',
+      closeTime: '2026-12-07T00:00:00.000Z',
+      contractId: '0.0.999',
+    });
+    expect(created).toContain('challenge opened');
+    expect(created).toContain('/exchange/challenges/c1');
+
+    const stake = formatChallengeStakeMessage({
+      challengeId: 'c1',
+      statement: 'HBAR closes above $0.20 on Dec 7',
+      side: 'yes',
+      amountHbar: '0.5',
+      participant: '0.0.456',
+      stakeTxId: '0.0.456@1.2',
+    });
+    expect(stake).toContain('YES');
+    expect(stake).toContain('0.0.456');
+
+    const resolved = formatChallengeResolvedMessage({
+      challengeId: 'c1',
+      statement: 'HBAR closes above $0.20 on Dec 7',
+      outcome: 'yes',
+      evidenceHash: '0xevid',
+    });
+    expect(resolved).toContain('YES wins');
+
+    const payout = formatChallengePayoutMessage({
+      challengeId: 'c1',
+      participant: '0.0.456',
+      side: 'yes',
+      payoutHbar: '0.9',
+    });
+    expect(payout).toContain('payout claimed');
+    expect(payout).toContain('0.9');
   });
 });
 

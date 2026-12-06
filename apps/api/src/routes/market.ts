@@ -340,6 +340,19 @@ marketRouter.get(
       hederaTxId: settlement.transaction,
       paymentHcsTxId: (settlement.extra?.hcsTxId as string | undefined) ?? null,
     });
+    void import('../services/notify.js')
+      .then((n) =>
+        n.broadcastMarketTrade({
+          sellerSlug: listing.seller_slug ?? '',
+          listingSlug: listing.slug,
+          listingTitle: listing.title,
+          payer: settlement.payer ?? '',
+          amountHbar: tinybarToHbarString(requirements.amount),
+          hederaTxId: settlement.transaction,
+          hcsTxId: (settlement.extra?.hcsTxId as string | undefined) ?? null,
+        }),
+      )
+      .catch(() => undefined);
     // In-window: post-settlement HTS access issuance (best-effort, retryable, never silent).
     try {
       const accessSeconds = Number(
@@ -546,6 +559,18 @@ marketRouter.post(
         resolutionDeadline: b.resolutionDeadline,
       });
       res.status(201).json({ ...challenge, market_event_id: eventId });
+      void import('../services/notify.js')
+        .then((n) =>
+          n.broadcastChallengeCreated({
+            challengeId: challenge.id,
+            statement: challenge.statement,
+            claimHash: challenge.claim_hash,
+            closeTime: String((challenge as { close_time?: unknown }).close_time ?? b.closeTime),
+            contractId: challenge.contract_id,
+            sellerSlug: seller.slug,
+          }),
+        )
+        .catch(() => undefined);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (message === 'bad_window') return res.status(400).json({ error: 'bad_window' });
@@ -604,6 +629,22 @@ marketRouter.post(
         stakeTxId: b.stakeTxId,
       });
       res.status(201).json({ ...position, market_event_id: eventId });
+      void (async () => {
+        try {
+          const n = await import('../services/notify.js');
+          const ch = await getChallenge(req.params.id).catch(() => null);
+          await n.broadcastChallengeStake({
+            challengeId: req.params.id,
+            statement: ch?.statement ?? null,
+            side: b.side,
+            amountHbar: tinybarToHbarString(String(b.amountTinybar)),
+            participant: b.participantAccountId,
+            stakeTxId: b.stakeTxId,
+          });
+        } catch {
+          // Best-effort only.
+        }
+      })();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const known = [
@@ -624,8 +665,13 @@ marketRouter.post(
   '/challenges/:id/positions/:positionId/claim',
   validate(claimChallengePositionSchema),
   async (req: Request, res: Response) => {
-    const { rows } = await query<{ id: string; challenge_id: string }>(
-      `SELECT id, challenge_id FROM market_challenge_positions WHERE id = $1`,
+    const { rows } = await query<{
+      id: string;
+      challenge_id: string;
+      participant_account_id: string;
+      side: string;
+    }>(
+      `SELECT id, challenge_id, participant_account_id, side FROM market_challenge_positions WHERE id = $1`,
       [req.params.positionId],
     );
     if (!rows[0] || rows[0].challenge_id !== req.params.id)
@@ -638,5 +684,24 @@ marketRouter.post(
       status: req.body.status ?? 'claimed',
     });
     res.json({ ok: true });
+    void (async () => {
+      try {
+        const n = await import('../services/notify.js');
+        const pos = rows[0];
+        if (req.body.status && req.body.status !== 'claimed') return;
+        await n.broadcastChallengePayout({
+          challengeId: req.params.id,
+          participant: pos.participant_account_id,
+          side: pos.side,
+          payoutHbar:
+            req.body.payoutAmountTinybar !== undefined
+              ? tinybarToHbarString(String(req.body.payoutAmountTinybar))
+              : '0',
+          payoutTxId: req.body.payoutTxId ?? null,
+        });
+      } catch {
+        // Best-effort only.
+      }
+    })();
   },
 );

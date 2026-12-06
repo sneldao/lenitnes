@@ -318,6 +318,22 @@ export async function markResolved(input: {
     `UPDATE market_challenges SET status = 'resolved', outcome = $2, evidence_hash = $3, resolve_tx_id = $4, updated_at = now() WHERE id = $1`,
     [input.challengeId, input.outcome, input.evidenceHash ?? null, input.resolveTxId ?? null],
   );
+  // Best-effort [exchange] broadcast — resolution is the verdict moment.
+  void (async () => {
+    try {
+      const challenge = await getChallenge(input.challengeId).catch(() => null);
+      const n = await import('./notify.js');
+      await n.broadcastChallengeResolved({
+        challengeId: input.challengeId,
+        statement: challenge?.statement ?? null,
+        outcome: input.outcome,
+        evidenceHash: input.evidenceHash,
+        resolveTxId: input.resolveTxId,
+      });
+    } catch {
+      // Never fail resolution on a broadcast error.
+    }
+  })();
 }
 
 export async function markPositionClaimed(input: {
