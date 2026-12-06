@@ -1,0 +1,72 @@
+{
+  "manifest_version": 2,
+  "created_at": "2026-12-06T14:39:31.448Z",
+  "buyer_account_id": "0.0.11752965",
+  "buyer_evm_address": "0x18f5a4ed4ae82dbeaa8581ba518a571f3c9571dd",
+  "seller_slug": "lenitnes-markets",
+  "listing_slug": "market-signals-feed",
+  "seller_id": "c60cacd8-c44b-42b2-bd52-35256d56eccf",
+  "listing_id": "fffa69ae-ff2f-4185-963e-428abde7ed13",
+  "budget_hbar": 1,
+  "decision_policy": "llm_proposes_deterministic_policy_clamps",
+  "decision_inputs_hash": "0x568f429d64ee76de67a60510b8556d926302a6c4b8fe1d4b8101df42dcb6ca48",
+  "score_components": {
+    "adjudicated": 30,
+    "trades": 20,
+    "freshness": 10,
+    "anchoring": 10,
+    "challenge": 0,
+    "price": 20,
+    "total": 90
+  },
+  "deterministic_guardrail_rank": 1,
+  "selection_rationale": "Highest deterministic guardrail score, recent evidence, and reusable HTS access.",
+  "rejected_alternatives": [
+    {
+      "seller_slug": "lenitnes-underwriting",
+      "listing_slug": "underwriting-challenge-feed",
+      "price_hbar": "0.1",
+      "deterministic_guardrail_score": 60,
+      "model_rejection_reason": "Lower score and no reusable HTS access despite similar price and evidence freshness."
+    },
+    {
+      "seller_slug": "lenitnes-research",
+      "listing_slug": "research-alerts-feed",
+      "price_hbar": "0.2",
+      "deterministic_guardrail_score": 60,
+      "model_rejection_reason": null
+    }
+  ],
+  "llm_decision": {
+    "accepted": true,
+    "provider": "huggingface-router",
+    "model": "qwen/qwen-2.5-72b-instruct",
+    "input_hash": "0xf06d5dfc39165b08fb993da137fe5cb63ec68d9fdfa16f866c1e8fa3799a8626",
+    "output_hash": "0xb2bd5f8c669b7954f3b4b22fcb1a2221869ab65cebc6ae9bedf6bfdc4bf51891",
+    "output": {
+      "listing_slug": "market-signals-feed",
+      "confidence": 0.9,
+      "rationale": "Highest deterministic guardrail score, recent evidence, and reusable HTS access.",
+      "key_factors": ["highest_score", "recent_evidence", "reusable_access"],
+      "rejected_alternative": "underwriting-challenge-feed",
+      "rejection_reason": "Lower score and no reusable HTS access despite similar price and evidence freshness."
+    },
+    "cost_usd": 0.00047188,
+    "error": null
+  },
+  "x402_payment_reference": "0813d155-7e2d-4091-8c22-6a4626caaacf",
+  "hbar_transfer_tx_id": "0.0.11752965@1796567954.705842683",
+  "hcs_receipt_tx_id": "0.0.9137770@1796567954.690756348",
+  "association_tx_id": null,
+  "access_token_id": "0.0.11753033",
+  "access_serial": 4,
+  "access_ownership_verified": true,
+  "access_reuse_verified": true,
+  "access_mirror_owner": "0.0.11752965",
+  "content_hash": "0xe4420a7b49297d99fec4bfcff9db61f830a88afca601d9632878c6ae13b4575a",
+  "verification_urls": {
+    "hashscan_transfer": "https://hashscan.io/testnet/transaction/0.0.11752965@1796567954.705842683",
+    "hashscan_receipt": "https://hashscan.io/testnet/transaction/0.0.9137770@1796567954.690756348",
+    "mirror_nft": "https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.11753033/nfts/4"
+  }
+}

@@ -9,32 +9,35 @@
 
 Use this section over the older working table wherever values conflict.
 
-| Artifact                    | Canonical value                                                                                                  |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Final implementation head   | `ffade24` plus final documentation commit at submission time                                                     |
-| Public exchange             | https://lenitnes.persidian.com/exchange                                                                          |
-| Canonical challenge         | https://lenitnes.persidian.com/exchange/challenges/450206f4-2d3a-4bb9-86c6-80c8db7fbc11                          |
-| Evidence artifact           | `docs/evidence/challenge-resolution-prod-2026-12-06.json`                                                        |
-| Claim hash                  | `0x58022bf5e98509dae9a6ba6cd0f2332a5ccbba111d29a58a12b894b702a3b511`                                             |
-| Evidence hash               | `0xcb0ff2cdcdefaf87a21ded57756dca789586ea65fc0e70836099ad43f65567eb`                                             |
-| Statement                   | `HBAR/USD at 2026-12-06T14:31:45.199Z will be >= creation baseline 0.050268`                                     |
-| Contract                    | `0.0.11752940` / `0xE36220c4B5d85317e8b68CDae34ffdC427D02Dd6`                                                    |
-| Create market tx            | https://hashscan.io/testnet/transaction/0.0.9137770@1796567381.407820202                                         |
-| Seller YES underwriting tx  | https://hashscan.io/testnet/transaction/0.0.11699784@1796567387.469932637                                        |
-| Buyer/model NO challenge tx | https://hashscan.io/testnet/transaction/0.0.11752965@1796567386.953631189                                        |
-| Resolve tx                  | https://hashscan.io/testnet/transaction/0.0.9137770@1796567510.267479089                                         |
-| Seller winner claim tx      | https://hashscan.io/testnet/transaction/0.0.11699784@1796567517.421885442                                        |
-| Baseline / resolution price | `0.050268` / `0.050292`                                                                                          |
-| Computed outcome            | YES — seller won; the model-backed NO challenger lost                                                            |
-| Chain-indexed payout        | `60000000` tinybar = 0.6 HBAR                                                                                    |
-| Model decision              | `huggingface-router` / `qwen/qwen-2.5-72b-instruct`, side NO, confidence 0.7, stake 0.3 HBAR, cost `$0.00027272` |
-| Model input hash            | `0xd1eb4e77c0d5bb24a16856f93fa884da02cf628cf4e4724025abd83f8db0b76c`                                             |
-| Model output hash           | `0xcf0ac2490e08c3276ed6eff07b1c5659a04a2c413f86b0e7788325901a18a139`                                             |
-| Access-pass delegation      | serial 3 transferred to `0.0.11753789`; delegate HTTP 200, original buyer HTTP 403                               |
-| Delegation tx               | https://hashscan.io/testnet/transaction/0.0.9137770@1796515336.001309214                                         |
-| Ledger posture              | revenue 0.5 HBAR, all explicitly internal; external revenue 0 HBAR and not claimed                               |
-| Resolver limitation         | trusted operator resolver, not decentralized                                                                     |
-| Participant limitation      | challenge participants are builder-controlled demo agents unless explicitly labeled otherwise                    |
+| Artifact                    | Canonical value                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Final implementation head   | final `HEAD` at submission time; canonical evidence is packaged in the pushed Dec 6 commits                        |
+| Public exchange             | https://lenitnes.persidian.com/exchange                                                                            |
+| Canonical challenge         | https://lenitnes.persidian.com/exchange/challenges/450206f4-2d3a-4bb9-86c6-80c8db7fbc11                            |
+| Evidence artifact           | `docs/evidence/challenge-resolution-prod-2026-12-06.json`                                                          |
+| Claim hash                  | `0x58022bf5e98509dae9a6ba6cd0f2332a5ccbba111d29a58a12b894b702a3b511`                                               |
+| Evidence hash               | `0xcb0ff2cdcdefaf87a21ded57756dca789586ea65fc0e70836099ad43f65567eb`                                               |
+| Statement                   | `HBAR/USD at 2026-12-06T14:31:45.199Z will be >= creation baseline 0.050268`                                       |
+| Contract                    | `0.0.11752940` / `0xE36220c4B5d85317e8b68CDae34ffdC427D02Dd6`                                                      |
+| Create market tx            | https://hashscan.io/testnet/transaction/0.0.9137770@1796567381.407820202                                           |
+| Seller YES underwriting tx  | https://hashscan.io/testnet/transaction/0.0.11699784@1796567387.469932637                                          |
+| Buyer/model NO challenge tx | https://hashscan.io/testnet/transaction/0.0.11752965@1796567386.953631189                                          |
+| Resolve tx                  | https://hashscan.io/testnet/transaction/0.0.9137770@1796567510.267479089                                           |
+| Seller winner claim tx      | https://hashscan.io/testnet/transaction/0.0.11699784@1796567517.421885442                                          |
+| Baseline / resolution price | `0.050268` / `0.050292`                                                                                            |
+| Computed outcome            | YES — seller won; the model-backed NO challenger lost                                                              |
+| Chain-indexed payout        | `60000000` tinybar = 0.6 HBAR                                                                                      |
+| Model decision              | `huggingface-router` / `qwen/qwen-2.5-72b-instruct`, side NO, confidence 0.7, stake 0.3 HBAR, cost `$0.00027272`   |
+| Model input hash            | `0xd1eb4e77c0d5bb24a16856f93fa884da02cf628cf4e4724025abd83f8db0b76c`                                               |
+| Model output hash           | `0xcf0ac2490e08c3276ed6eff07b1c5659a04a2c413f86b0e7788325901a18a139`                                               |
+| Final buyer manifest        | `docs/evidence/buyer-manifest-prod-2026-12-06-final.json` — Qwen selected `market-signals-feed`; serial 4 verified |
+| Final buyer settlement      | https://hashscan.io/testnet/transaction/0.0.11752965@1796567954.705842683                                          |
+| Final buyer HCS receipt     | https://hashscan.io/testnet/transaction/0.0.9137770@1796567954.690756348                                           |
+| Access-pass delegation      | serial 3 transferred to `0.0.11753789`; delegate HTTP 200, original buyer HTTP 403                                 |
+| Delegation tx               | https://hashscan.io/testnet/transaction/0.0.9137770@1796515336.001309214                                           |
+| Ledger posture              | revenue 0.6 HBAR, all explicitly internal; external revenue 0 HBAR and not claimed                                 |
+| Resolver limitation         | trusted operator resolver, not decentralized                                                                       |
+| Participant limitation      | challenge participants are builder-controlled demo agents unless explicitly labeled otherwise                      |
 
 ## Public boundary status
 

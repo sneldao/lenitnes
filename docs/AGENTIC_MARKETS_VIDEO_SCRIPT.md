@@ -37,12 +37,13 @@ receipt."
 Show/reference:
 
 - buyer association: https://hashscan.io/testnet/transaction/0.0.11752965@1796511321.979094345
-- x402 transfer: https://hashscan.io/testnet/transaction/0.0.11752965@1796511323.431691116
-- HCS receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796511322.225580059
+- x402 transfer: https://hashscan.io/testnet/transaction/0.0.11752965@1796567954.705842683
+- HCS receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796567954.690756348
+- final buyer manifest: `docs/evidence/buyer-manifest-prod-2026-12-06-final.json` (Qwen accepted; serial 4 ownership and reuse verified)
 - pass delegation transfer: https://hashscan.io/testnet/transaction/0.0.9137770@1796515336.001309214
 - mirror ownership of serial 3: https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.11753033/nfts/3
 
-Narrate the key proof: after delegation the holder `0.0.11753789` receives
+Narrate two proofs: the clean final manifest shows the model chose `market-signals-feed`, paid x402, received serial 4, and verified mirror ownership plus reuse. Separately, after delegation the holder `0.0.11753789` receives
 HTTP 200 from `access-feed`, while the original buyer receives HTTP 403.
 Access followed the holder.
 
@@ -111,7 +112,7 @@ Walk `/exchange` and the challenge page. Show:
 - YES/NO pools: 0.3 / 0.3 HBAR
 - seller YES position: `claimed`, payout 0.6 HBAR
 - buyer NO position: confirmed losing position
-- ledger revenue: 0.5 HBAR, explicitly labeled internal
+- ledger revenue: 0.6 HBAR, explicitly labeled internal
 - external revenue: 0 HBAR, not implied or rounded up
 - market tape and HashScan/HCS links
 

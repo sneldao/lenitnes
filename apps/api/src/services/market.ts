@@ -177,7 +177,12 @@ const SELLER_STATS_SELECT = `
          sig.last_signal_at,
          COALESCE(tr.trade_count, 0)::int AS trade_count,
          COALESCE(tr.settled_trade_count, 0)::int AS settled_trade_count,
-         COALESCE(tr.volume_tinybar, 0)::text AS volume_tinybar
+         COALESCE(tr.volume_tinybar, 0)::text AS volume_tinybar,
+         COALESCE(ch.challenge_count, 0)::int AS challenge_count,
+         COALESCE(ch.resolved_challenge_count, 0)::int AS resolved_challenge_count,
+         COALESCE(ch.challenge_correct_count, 0)::int AS challenge_correct_count,
+         COALESCE(ch.challenge_failed_count, 0)::int AS challenge_failed_count,
+         ch.last_challenge_resolved_at
     FROM market_sellers s
     LEFT JOIN LATERAL (
       SELECT COUNT(*)::int AS signal_count,

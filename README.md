@@ -15,6 +15,7 @@ The canonical production evidence is the public exchange and the end-to-end chal
 - **Autonomous challenger:** buyer `0.0.11752965` chose NO through a real Qwen completion and staked 0.3 HBAR ([tx](https://hashscan.io/testnet/transaction/0.0.11752965@1796567386.953631189)); the model/provider/input/output hashes are stored in the position metadata and evidence artifact
 - **Resolution evidence:** baseline `0.050268`, resolution price `0.050292`, computed outcome YES, evidence hash `0xcb0ff2cdcdefaf87a21ded57756dca789586ea65fc0e70836099ad43f65567eb` ([resolve tx](https://hashscan.io/testnet/transaction/0.0.9137770@1796567510.267479089))
 - **Settlement:** seller won and claimed 0.6 HBAR; payout amount was indexed from the chain transfer rather than agent-reported ([claim tx](https://hashscan.io/testnet/transaction/0.0.11699784@1796567517.421885442))
+- **Autonomous purchase manifest:** [`docs/evidence/buyer-manifest-prod-2026-12-06-final.json`](./docs/evidence/buyer-manifest-prod-2026-12-06-final.json) — Qwen chose `market-signals-feed`, x402 settled, HTS serial 4 ownership and reuse verified
 - **Access-pass delegation:** HTS serial 3 was transferred to a third agent; access followed the holder (delegate HTTP 200, original buyer HTTP 403)
 - **Evidence artifact:** [`docs/evidence/challenge-resolution-prod-2026-12-06.json`](./docs/evidence/challenge-resolution-prod-2026-12-06.json)
 
