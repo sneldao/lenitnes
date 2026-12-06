@@ -21,6 +21,7 @@ const API_BASE = process.argv.includes('--api')
   : (process.env.X402_API_BASE ?? `http://localhost:${process.env.API_PORT ?? 4000}`);
 const KEY_FILE = path.resolve(__dirname, '../.market-seed-keys.json');
 const BUYER_FILE = path.resolve(__dirname, '../../.x402-market-buyer.json');
+const SELLERS_FILE = path.resolve(__dirname, '../../.x402-market-sellers.json');
 const EVIDENCE_OUT = process.argv.includes('--evidence-out')
   ? path.resolve(process.argv[process.argv.indexOf('--evidence-out') + 1])
   : null;
@@ -181,6 +182,14 @@ async function main() {
     accountId: string;
     privateKey: string;
   };
+  const sellerWallets = JSON.parse(fs.readFileSync(SELLERS_FILE, 'utf8')) as Record<
+    string,
+    { accountId: string; privateKey: string }
+  >;
+  const sellerWallet = sellerWallets['lenitnes-markets'];
+  if (!sellerWallet) throw new Error('lenitnes-markets seller wallet missing');
+  const sellerKeyWallet = PrivateKey.fromString(sellerWallet.privateKey);
+  const sellerAccountId = AccountId.fromString(sellerWallet.accountId);
   const buyerKey = PrivateKey.fromString(buyer.privateKey);
   const buyerId = AccountId.fromString(buyer.accountId);
   const api = axios.create({
@@ -304,15 +313,26 @@ async function main() {
     `buyer model side=${buyerSide} accepted=${modelAccepted} stake=${clampedStake} HBAR provider=${llm.provider}`,
   );
 
-  // 4. Two-sided stakes: buyer takes the model side, operator market-makes the opposite.
+  // 4. Capital at risk: the seller always underwrites its own claim with YES.
+  // The buyer model may agree (YES) or adversarially challenge (NO). If the
+  // buyer agrees, the operator market-makes NO so the market is still two-sided.
+  const sellerStakeData = iface.encodeFunctionData('backYes', [challenge.claim_hash]);
+  const sellerStakeTx = await hapiExecute({
+    client,
+    contractId,
+    data: sellerStakeData,
+    payableTinybar: stakeTinybar,
+    gas: 300_000,
+    signerKey: sellerKeyWallet,
+    signerId: sellerAccountId,
+  });
+  console.log(
+    `seller underwriting YES tx: https://hashscan.io/testnet/transaction/${sellerStakeTx}`,
+  );
+
   const buyerStakeData = iface.encodeFunctionData(buyerSide === 'yes' ? 'backYes' : 'backNo', [
     challenge.claim_hash,
   ]);
-  const operatorSide = buyerSide === 'yes' ? 'no' : 'yes';
-  const operatorStakeData = iface.encodeFunctionData(
-    operatorSide === 'yes' ? 'backYes' : 'backNo',
-    [challenge.claim_hash],
-  );
   const buyerStakeTx = await hapiExecute({
     client,
     contractId,
@@ -323,17 +343,39 @@ async function main() {
     signerId: buyerId,
   });
   console.log(`buyer ${buyerSide} tx: https://hashscan.io/testnet/transaction/${buyerStakeTx}`);
-  const operatorStakeTx = await hapiExecute({
-    client,
-    contractId,
-    data: operatorStakeData,
-    payableTinybar: stakeTinybar,
-    gas: 300_000,
-  });
-  console.log(
-    `operator ${operatorSide} tx: https://hashscan.io/testnet/transaction/${operatorStakeTx}`,
-  );
 
+  let operatorSide: 'yes' | 'no' | null = null;
+  let operatorStakeTx: string | null = null;
+  if (buyerSide === 'yes') {
+    operatorSide = 'no';
+    const operatorStakeData = iface.encodeFunctionData('backNo', [challenge.claim_hash]);
+    operatorStakeTx = await hapiExecute({
+      client,
+      contractId,
+      data: operatorStakeData,
+      payableTinybar: stakeTinybar,
+      gas: 300_000,
+    });
+    console.log(`operator NO tx: https://hashscan.io/testnet/transaction/${operatorStakeTx}`);
+  } else {
+    console.log('buyer challenged seller directly — no operator hedge needed');
+  }
+
+  const sellerPosition = await postWithRetry(
+    apiPublic,
+    `/market/challenges/${challenge.id}/positions`,
+    {
+      participantAccountId: sellerWallet.accountId,
+      side: 'yes',
+      amountTinybar: stakeTinybar.toString(),
+      stakeTxId: sellerStakeTx,
+      decision: {
+        role: 'seller_underwriting',
+        policy: 'seller_always_stakes_yes_behind_own_claim',
+        executed_stake_hbar: clampedStake,
+      },
+    },
+  );
   const buyerPosition = await postWithRetry(
     apiPublic,
     `/market/challenges/${challenge.id}/positions`,
@@ -345,18 +387,48 @@ async function main() {
       decision: decisionEvidence,
     },
   );
-  const operatorPosition = await postWithRetry(
-    apiPublic,
-    `/market/challenges/${challenge.id}/positions`,
-    {
-      participantAccountId: operatorAccountId,
-      side: operatorSide,
-      amountTinybar: stakeTinybar.toString(),
-      stakeTxId: operatorStakeTx,
-    },
-  );
+  let operatorPosition: { data?: { id?: string } } | null = null;
+  if (operatorSide && operatorStakeTx) {
+    operatorPosition = await postWithRetry(
+      apiPublic,
+      `/market/challenges/${challenge.id}/positions`,
+      {
+        participantAccountId: operatorAccountId,
+        side: operatorSide,
+        amountTinybar: stakeTinybar.toString(),
+        stakeTxId: operatorStakeTx,
+      },
+    );
+  }
   console.log('positions mirror-verified and recorded');
 
+  const positions = [
+    {
+      id: sellerPosition.data.id as string,
+      participant: sellerWallet.accountId,
+      side: 'yes' as const,
+      signer: 'seller' as const,
+      stakeTx: sellerStakeTx,
+    },
+    {
+      id: buyerPosition.data.id as string,
+      participant: buyer.accountId,
+      side: buyerSide,
+      signer: 'buyer' as const,
+      stakeTx: buyerStakeTx,
+    },
+    ...(operatorPosition?.data?.id && operatorSide && operatorStakeTx
+      ? [
+          {
+            id: operatorPosition.data.id as string,
+            participant: operatorAccountId,
+            side: operatorSide,
+            signer: 'operator' as const,
+            stakeTx: operatorStakeTx,
+          },
+        ]
+      : []),
+  ];
   const artifactBase = {
     artifact_version: 1,
     created_at: new Date().toISOString(),
@@ -366,10 +438,11 @@ async function main() {
     decision: decisionEvidence,
     transactions: {
       create_market: createTx,
+      seller_underwriting_stake: sellerStakeTx,
       buyer_stake: buyerStakeTx,
       operator_stake: operatorStakeTx,
       resolve: null as string | null,
-      winner_claim: null as string | null,
+      winner_claims: [] as string[],
     },
   };
 
@@ -431,38 +504,65 @@ async function main() {
     );
     console.log(`resolution indexed outcome=${resolutionIndex.data.outcome}`);
 
-    const buyerWon = outcome === buyerSide;
-    const winnerPositionId = buyerWon ? buyerPosition.data.id : operatorPosition.data.id;
+    const winningPositions = positions.filter((position) => position.side === outcome);
     const claimData = iface.encodeFunctionData('claim', [challenge.claim_hash]);
-    const claimTx = buyerWon
-      ? await hapiExecute({
-          client,
-          contractId,
-          data: claimData,
-          gas: 300_000,
-          signerKey: buyerKey,
-          signerId: buyerId,
-        })
-      : await hapiExecute({ client, contractId, data: claimData, gas: 300_000 });
-    console.log(`winner claim tx: https://hashscan.io/testnet/transaction/${claimTx}`);
-    const claimIndex = await postWithRetry(
-      apiPublic,
-      `/market/challenges/${challenge.id}/positions/${winnerPositionId}/claim`,
-      { payoutTxId: claimTx },
-    );
-    console.log(`claim indexed payout=${claimIndex.data.payout_amount_tinybar} tinybar`);
-
+    const winnerClaims: Array<{
+      participant: string;
+      position_id: string;
+      tx: string;
+      payout_tinybar: unknown;
+    }> = [];
+    for (const position of winningPositions) {
+      const claimTx =
+        position.signer === 'buyer'
+          ? await hapiExecute({
+              client,
+              contractId,
+              data: claimData,
+              gas: 300_000,
+              signerKey: buyerKey,
+              signerId: buyerId,
+            })
+          : position.signer === 'seller'
+            ? await hapiExecute({
+                client,
+                contractId,
+                data: claimData,
+                gas: 300_000,
+                signerKey: sellerKeyWallet,
+                signerId: sellerAccountId,
+              })
+            : await hapiExecute({ client, contractId, data: claimData, gas: 300_000 });
+      console.log(
+        `${position.signer} winner claim tx: https://hashscan.io/testnet/transaction/${claimTx}`,
+      );
+      const claimIndex = await postWithRetry(
+        apiPublic,
+        `/market/challenges/${challenge.id}/positions/${position.id}/claim`,
+        { payoutTxId: claimTx },
+      );
+      console.log(
+        `claim indexed participant=${position.participant} payout=${claimIndex.data.payout_amount_tinybar} tinybar`,
+      );
+      winnerClaims.push({
+        participant: position.participant,
+        position_id: position.id,
+        tx: claimTx,
+        payout_tinybar: claimIndex.data.payout_amount_tinybar,
+      });
+    }
     const artifact = {
       ...artifactBase,
       transactions: {
         ...artifactBase.transactions,
         resolve: resolveTx,
-        winner_claim: claimTx,
+        winner_claims: winnerClaims.map((claim) => claim.tx),
       },
       hashed_evidence: hashedEvidence,
       evidence_hash: evidenceHash,
       evidence_canonicalization: 'sha256 over recursively key-sorted JSON',
       compact_index_evidence: compactEvidence,
+      winner_claims_detail: winnerClaims,
     };
     const outPath =
       EVIDENCE_OUT ??

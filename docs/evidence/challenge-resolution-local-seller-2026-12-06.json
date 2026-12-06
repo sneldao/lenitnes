@@ -1,0 +1,99 @@
+{
+  "artifact_version": 1,
+  "created_at": "2026-12-06T14:18:48.956Z",
+  "challenge_id": "eedd9251-11b2-46a8-89b1-3ba116599b4b",
+  "claim_hash": "0x1ec4315121eda417f672bdc84fe7ebacd91bf2e42e834002a29c34c44ec6d565",
+  "contract_id": "0.0.11752940",
+  "decision": {
+    "accepted": true,
+    "fallback_side_used": null,
+    "provider": "huggingface-router",
+    "model": "qwen/qwen-2.5-72b-instruct",
+    "input_hash": "0xbd5a8dc3e093536d3e01a26fb012f6b5aff866e2c3aabb32a9965da1b7e04a9c",
+    "output_hash": "0xf764ace82077511c29b67334cb58e8a730eccad9e272a37f0cc4be1b889a3698",
+    "output": {
+      "side": "no",
+      "confidence": 0.7,
+      "stake_hbar": 0.3,
+      "rationale": "Given the short time horizon and the current baseline price, it's unlikely the HBAR price will remain stable or increase, especially considering market volatility.",
+      "main_risk": "Unexpected positive news or market sentiment could cause a sudden price increase."
+    },
+    "cost_usd": 0.0002716,
+    "error": null,
+    "executed_policy": {
+      "requested_stake_hbar": 0.3,
+      "executed_stake_hbar": 0.3,
+      "min_stake_hbar": 0.1,
+      "max_stake_hbar": 0.5
+    }
+  },
+  "transactions": {
+    "create_market": "0.0.9137770@1796566706.231755295",
+    "seller_underwriting_stake": "0.0.11699784@1796566715.175302005",
+    "buyer_stake": "0.0.11752965@1796566717.464150226",
+    "operator_stake": null,
+    "resolve": "0.0.9137770@1796566828.890054048",
+    "winner_claims": ["0.0.11699784@1796566836.866701486"]
+  },
+  "hashed_evidence": {
+    "evidence_version": 1,
+    "claim_hash": "0x1ec4315121eda417f672bdc84fe7ebacd91bf2e42e834002a29c34c44ec6d565",
+    "statement": "HBAR/USD at 2026-12-06T14:20:20.058Z will be >= creation baseline 0.050322",
+    "resolution_rule": "Fetch the same CoinGecko simple-price endpoint once after close_time; YES when usd >= baseline_price_usd, otherwise NO.",
+    "comparator": "resolution_price_usd >= baseline_price_usd",
+    "baseline": {
+      "source": "CoinGecko simple price API",
+      "url": "https://api.coingecko.com/api/v3/simple/price?ids=hedera-hashgraph&vs_currencies=usd&include_last_updated_at=true",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T14:18:19.968Z",
+      "response_sha256": "0x26c6c1f7a2029ed334d4e5e0c8e14fcd122995f4952336480fd80435a8fba471",
+      "price_usd": 0.050322,
+      "source_updated_at": "2026-12-06T14:18:03.000Z",
+      "raw_body": "{\"hedera-hashgraph\":{\"usd\":0.050322,\"last_updated_at\":1796566683}}"
+    },
+    "resolution": {
+      "source": "CoinGecko simple price API",
+      "url": "https://api.coingecko.com/api/v3/simple/price?ids=hedera-hashgraph&vs_currencies=usd&include_last_updated_at=true",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T14:20:32.321Z",
+      "response_sha256": "0xdc81104f43bb235eaeea29562947abc08da1268b85fe7ead50ad694c3f968e04",
+      "price_usd": 0.050338,
+      "source_updated_at": "2026-12-06T14:20:16.000Z",
+      "raw_body": "{\"hedera-hashgraph\":{\"usd\":0.050338,\"last_updated_at\":1796566816}}"
+    },
+    "corroboration": {
+      "source": "Binance HBARUSDT spot ticker (corroboration only)",
+      "url": "https://api.binance.com/api/v3/ticker/price?symbol=HBARUSDT",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T14:20:32.774Z",
+      "response_sha256": "0x6fa34d3aee6dd19481aaa4b999e8407a767f94c6a60418dd8a8ef417681a9586",
+      "price_usdt": 0.0503,
+      "raw_body": "{\"symbol\":\"HBARUSDT\",\"price\":\"0.05030000\"}"
+    },
+    "computed_outcome": "yes",
+    "computed_at": "2026-12-06T14:20:32.775Z",
+    "trusted_resolver_model": "operator_demo_resolver_not_decentralized"
+  },
+  "evidence_hash": "0xe0670bc2134c6d2d3014a5d9e6d409493b7d680efc6d7ff52d76575fdc0c90ce",
+  "evidence_canonicalization": "sha256 over recursively key-sorted JSON",
+  "compact_index_evidence": {
+    "evidence_version": 1,
+    "evidence_hash": "0xe0670bc2134c6d2d3014a5d9e6d409493b7d680efc6d7ff52d76575fdc0c90ce",
+    "baseline_price_usd": 0.050322,
+    "baseline_observed_at": "2026-12-06T14:18:19.968Z",
+    "resolution_price_usd": 0.050338,
+    "resolution_observed_at": "2026-12-06T14:20:32.321Z",
+    "baseline_response_sha256": "0x26c6c1f7a2029ed334d4e5e0c8e14fcd122995f4952336480fd80435a8fba471",
+    "resolution_response_sha256": "0xdc81104f43bb235eaeea29562947abc08da1268b85fe7ead50ad694c3f968e04",
+    "computed_outcome": "yes",
+    "canonicalization": "sha256 over recursively key-sorted JSON; full artifact committed in docs/evidence"
+  },
+  "winner_claims_detail": [
+    {
+      "participant": "0.0.11699784",
+      "position_id": "08ceb148-7aeb-43ca-b239-c9681e49ccf3",
+      "tx": "0.0.11699784@1796566836.866701486",
+      "payout_tinybar": "60000000"
+    }
+  ]
+}
