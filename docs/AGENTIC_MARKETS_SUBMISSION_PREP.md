@@ -154,7 +154,11 @@ localhost, wherever possible.
 | ----------------------------------- | -------------------------------------------------------------------------------------- | ------- | --- | ---------------------- | ----------------------------------------------------------------------- | ---- || Local `/exchange` (prod build) | 200 on `/exchange` + seller profile (client-rendered) | done |
 | Deployed `/exchange` (prod) | https://lenitnes.persidian.com/exchange 200; HTS badges + challenges live | done |
 | Deployed buyer run (prod, post-fix) | transfer 0.0.11752965@1796514294.715873935; receipt 0.0.9137770@1796514296.199126213; NFT `0.0.11753033` serial 3 owned by buyer; `access-feed?accountId=0.0.11752965&serial=3` 200 | done |
-| Deployed stale-serial bug + fix | run 2 grant failed `SENDER_DOES_NOT_OWN` (replayed serial 1); fixed pollFreshSerial (prevMax + ownership assert) + regression test; run 3 issued serial 3 | done || In-window commit range | `f41005f..3756ab5` (Dec 5; extends with further window work) | done |
+| Deployed stale-serial bug + fix | run 2 grant failed `SENDER_DOES_NOT_OWN` (replayed serial 1); fixed pollFreshSerial (prevMax + ownership assert) + regression test; run 3 issued serial 3 | done || In-window commit range | `f41005f..172a42b` (Dec 5; extends with further window work) | done |
+| Exchange rewrite (lifecycle story) | hero economics, 6-step strip, agent quickstart, pool-bar cards, treasury ledger, claim-detail pages, tape with amounts | done |
+| `GET /market/ledger` (prod) | revenue 0.5 ℏ all internal (pre-window payer labeled via `MARKET_INTERNAL_PAYERS`), stakes 0.5/0.5, 1 payout, sparkline series | done |
+| Claim page (prod) | `/exchange/challenges/9e5061dc-…` live: on-chain pools, criteria, positions, resolver | done |
+| Prod challenge mirror | challenge + 2 positions + 5 anchored events indexed from real testnet txs (read-only SQL, no new writes) | done |
 | Pass delegation (prod) | buyer serial 3 → delegate 0.0.11753789, tx 0.0.9137770@1796515336.001309214; delegate reuse 200, buyer 403 | done |
 | SaucerSwap decision | skipped: no existing infra, multi-hour build; challenge stake is the financial action | done |
 | HTS collection creation tx | markets `0.0.9137770@1796511288.912776074`; research `...@1796511293.919905974` | done |

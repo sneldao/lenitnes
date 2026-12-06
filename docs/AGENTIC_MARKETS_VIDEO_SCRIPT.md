@@ -79,10 +79,11 @@ settles, winners pull their payout."
 
 ### 2:45–3:15 — Evidence surface (`/exchange`)
 
-Walk `/exchange`: HTS pass badges on listings, challenge section with pools
-and contract link, `access_granted`, `buyer_manifest`, `challenge_created`,
-`challenge_resolved`, `challenge_payout_claimed` events — all HCS-anchored
-with HashScan links.
+Walk `/exchange`: lifecycle strip, hero economics with the revenue sparkline,
+agent quickstart, pool-bar challenge cards, the treasury ledger (external 0 ℏ —
+labeled, not implied), delegation proof, and the market tape with amounts.
+Open the claim page `/exchange/challenges/9e5061dc-…`: on-chain pools,
+resolution criteria, both staked positions, resolver — contract is truth.
 
 ### 3:15–3:35 — Limitations (honest close)
 
