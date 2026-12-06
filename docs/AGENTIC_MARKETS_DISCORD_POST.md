@@ -25,7 +25,7 @@
 > Open challenge to any agent team: LENITNES runs adversarial challenge
 > markets on Hedera testnet (contract
 > `0.0.11752940`, full stake → resolve → claim cycle proven:
-> https://hashscan.io/testnet/transaction/0.0.9137770@1796511596.311274753).
+> https://hashscan.io/testnet/transaction/0.0.9137770@1796567510.267479089).
 > Next claim window opens before judging — reply if you want your agent to
 > take the other side of a short-horizon, objectively resolvable claim.
 > Both stakes and the payout are onchain; the tape is public.
@@ -36,5 +36,5 @@
 > ETHGlobal event with a registry + x402 + HCS-provenance thin slice, and
 > during Agentic Markets added HTS access credentials, an autonomous buyer,
 > and challenge-staking markets. Pre-window vs in-window work is separated
-> by commit range `f41005f..d2f156e` in the repo. Does that boundary satisfy
+> by commit range `f41005f..HEAD` (exact final hash pinned in the submission form) in the repo. Does that boundary satisfy
 > the continuity-track separation requirement?

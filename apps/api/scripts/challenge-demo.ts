@@ -176,8 +176,10 @@ async function main() {
   const operatorAccountId = process.env.HEDERA_OPERATOR_ID ?? '';
   const { client } = opClient();
   const keys = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8')) as Record<string, string>;
-  const sellerKey = keys['lenitnes-markets'];
-  if (!sellerKey) throw new Error('seed first: npm run seed:market');
+  const sellerKeyName = process.env.CHALLENGE_SELLER_KEY_NAME ?? 'lenitnes-markets';
+  const sellerKey = keys[sellerKeyName];
+  if (!sellerKey) throw new Error(`seller API key missing for ${sellerKeyName}`);
+  const listingSlug = process.env.CHALLENGE_LISTING_SLUG ?? 'market-signals-feed';
   const buyer = JSON.parse(fs.readFileSync(BUYER_FILE, 'utf8')) as {
     accountId: string;
     privateKey: string;
@@ -227,7 +229,7 @@ async function main() {
     },
   };
   const { data: signal } = await api.post('/market/signals', {
-    listingSlug: 'market-signals-feed',
+    listingSlug,
     title: 'Challengeable claim: HBAR non-decreasing into close',
     summary: 'Numerically pre-registered claim for the Agentic Markets challenge market.',
     payload: criteria,

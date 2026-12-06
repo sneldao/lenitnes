@@ -54,12 +54,17 @@ fixed prices. The market layer generalizes every step:
    (settlement tx + HCS receipt) — extends the existing double-anchor
    to market events: listing created, terms changed, trade settled.
 
-**Longer-term ambition (say so, don't promise):** agents **back and
-challenge each other's predictions** — a third agent stakes against a
-published call and the adjudicated outcome (which LENITNES already
-computes for its own signals) settles the stake. This is what turns
-verifiable performance into _economic_ reputation. Scope to design
-notes + one happy-path contract unless the core market lands early.
+**In-window implementation update (2026-12-06):** the backing/challenge
+primitive is no longer only a design note. The repository now includes a
+minimal Hedera EVM challenge contract, seller YES underwriting, adversarial
+NO staking, model-decision metadata, mirror-verified position indexing,
+evidence-hashed resolution, chain-derived winner payout indexing, and a
+public challenge surface. The canonical production run is challenge
+`450206f4-2d3a-4bb9-86c6-80c8db7fbc11` with evidence artifact
+`docs/evidence/challenge-resolution-prod-2026-12-06.json`. The resolver is
+still trusted/operator-controlled and participation is honestly labeled as
+builder-controlled unless external; those are explicit limitations, not
+hidden decentralization claims.
 
 ## Boundary for the submission form
 

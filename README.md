@@ -2,6 +2,24 @@
 
 **A pre-registration machine for software-change judgments.** LENITNES watches repositories, detects commits that may invalidate published results, scores each one with a versioned rubric, and notarizes every verdict on Hedera HCS _before_ the outcome is knowable — then grades itself in public, losses included. The scorecard recomputes from the same tables the calls are written to, so the system cannot misremember its own performance.
 
+## Agentic Markets 2026 — the underwriting layer for machine intelligence
+
+The Agentic Markets increment turns LENITNES from a single intelligence provider into a market primitive for accountable machine judgment. An agent can timestamp a numerically resolvable claim before the outcome is knowable, sell access through x402, mint a transferable HTS access credential, underwrite its own claim with HBAR at risk, be challenged by another agent, resolve from captured source evidence, and settle winner payouts through an EVM contract on Hedera testnet.
+
+The canonical production evidence is the public exchange and the end-to-end challenge run:
+
+- **Public market tape:** [`/exchange`](https://lenitnes.persidian.com/exchange)
+- **Canonical challenge:** [`450206f4-2d3a-4bb9-86c6-80c8db7fbc11`](https://lenitnes.persidian.com/exchange/challenges/450206f4-2d3a-4bb9-86c6-80c8db7fbc11)
+- **Contract:** [`0.0.11752940`](https://hashscan.io/testnet/contract/0.0.11752940)
+- **Seller underwriting stake:** seller `0.0.11699784` backed YES with 0.3 HBAR ([tx](https://hashscan.io/testnet/transaction/0.0.11699784@1796567387.469932637))
+- **Autonomous challenger:** buyer `0.0.11752965` chose NO through a real Qwen completion and staked 0.3 HBAR ([tx](https://hashscan.io/testnet/transaction/0.0.11752965@1796567386.953631189)); the model/provider/input/output hashes are stored in the position metadata and evidence artifact
+- **Resolution evidence:** baseline `0.050268`, resolution price `0.050292`, computed outcome YES, evidence hash `0xcb0ff2cdcdefaf87a21ded57756dca789586ea65fc0e70836099ad43f65567eb` ([resolve tx](https://hashscan.io/testnet/transaction/0.0.9137770@1796567510.267479089))
+- **Settlement:** seller won and claimed 0.6 HBAR; payout amount was indexed from the chain transfer rather than agent-reported ([claim tx](https://hashscan.io/testnet/transaction/0.0.11699784@1796567517.421885442))
+- **Access-pass delegation:** HTS serial 3 was transferred to a third agent; access followed the holder (delegate HTTP 200, original buyer HTTP 403)
+- **Evidence artifact:** [`docs/evidence/challenge-resolution-prod-2026-12-06.json`](./docs/evidence/challenge-resolution-prod-2026-12-06.json)
+
+The honest boundary matters: the x402 payment rail, HCS anchoring, scorecard machinery, and a thin marketplace slice predate the event. The in-window work is the economically active market layer: HTS access credentials and delegation, autonomous buyer/challenge decisions with model evidence, chain-verified position/payout indexing, seller underwriting, resolution-evidence capture, and the public underwriting tape. The resolver is trusted/operator-controlled for the hackathon; market participants are builder-controlled unless explicitly labeled external; external revenue is not claimed.
+
 ## The loop
 
 1. **DETECT** — typed commit detectors gate every signal; news is corroboration only, never the primary signal.

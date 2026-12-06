@@ -1,0 +1,91 @@
+{
+  "artifact_version": 1,
+  "created_at": "2026-12-06T14:29:59.266Z",
+  "challenge_id": "450206f4-2d3a-4bb9-86c6-80c8db7fbc11",
+  "claim_hash": "0x58022bf5e98509dae9a6ba6cd0f2332a5ccbba111d29a58a12b894b702a3b511",
+  "contract_id": "0.0.11752940",
+  "decision": {
+    "accepted": true,
+    "fallback_side_used": null,
+    "provider": "huggingface-router",
+    "model": "qwen/qwen-2.5-72b-instruct",
+    "input_hash": "0xd1eb4e77c0d5bb24a16856f93fa884da02cf628cf4e4724025abd83f8db0b76c",
+    "output_hash": "0xcf0ac2490e08c3276ed6eff07b1c5659a04a2c413f86b0e7788325901a18a139",
+    "output": {
+      "side": "no",
+      "confidence": 0.7,
+      "stake_hbar": 0.3,
+      "rationale": "Given the short time horizon and the volatility of HBAR, it is more likely that the price will not maintain or exceed the baseline price.",
+      "main_risk": "Unexpected market movements or news could cause a sudden increase in HBAR price."
+    },
+    "cost_usd": 0.00027272,
+    "error": null,
+    "executed_policy": {
+      "requested_stake_hbar": 0.3,
+      "executed_stake_hbar": 0.3,
+      "min_stake_hbar": 0.1,
+      "max_stake_hbar": 0.5
+    }
+  },
+  "transactions": {
+    "create_market": "0.0.9137770@1796567381.407820202",
+    "seller_underwriting_stake": "0.0.11699784@1796567387.469932637",
+    "buyer_stake": "0.0.11752965@1796567386.953631189",
+    "operator_stake": null,
+    "resolve": "0.0.9137770@1796567510.267479089",
+    "winner_claims": ["0.0.11699784@1796567517.421885442"]
+  },
+  "hashed_evidence": {
+    "evidence_version": 1,
+    "claim_hash": "0x58022bf5e98509dae9a6ba6cd0f2332a5ccbba111d29a58a12b894b702a3b511",
+    "statement": "HBAR/USD at 2026-12-06T14:31:45.199Z will be >= creation baseline 0.050268",
+    "resolution_rule": "Fetch the same CoinGecko simple-price endpoint once after close_time; YES when usd >= baseline_price_usd, otherwise NO.",
+    "comparator": "resolution_price_usd >= baseline_price_usd",
+    "baseline": {
+      "source": "CoinGecko simple price API",
+      "url": "https://api.coingecko.com/api/v3/simple/price?ids=hedera-hashgraph&vs_currencies=usd&include_last_updated_at=true",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T14:29:45.199Z",
+      "response_sha256": "0x63898411214af19e01743ce3146e6dadd8997e167a4597b205cfdc3b49151af3",
+      "price_usd": 0.050268,
+      "source_updated_at": "2026-12-06T14:29:07.000Z",
+      "raw_body": "{\"hedera-hashgraph\":{\"usd\":0.050268,\"last_updated_at\":1796567347}}"
+    },
+    "resolution": {
+      "source": "CoinGecko simple price API",
+      "url": "https://api.coingecko.com/api/v3/simple/price?ids=hedera-hashgraph&vs_currencies=usd&include_last_updated_at=true",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T14:31:57.328Z",
+      "response_sha256": "0xff298156dce099de6e5fddaaa3a7606e682f0d2395e2e4efeb42dd2522aa9a9d",
+      "price_usd": 0.050292,
+      "source_updated_at": "2026-12-06T14:31:18.000Z",
+      "raw_body": "{\"hedera-hashgraph\":{\"usd\":0.050292,\"last_updated_at\":1796567478}}"
+    },
+    "corroboration": null,
+    "computed_outcome": "yes",
+    "computed_at": "2026-12-06T14:31:57.346Z",
+    "trusted_resolver_model": "operator_demo_resolver_not_decentralized"
+  },
+  "evidence_hash": "0xcb0ff2cdcdefaf87a21ded57756dca789586ea65fc0e70836099ad43f65567eb",
+  "evidence_canonicalization": "sha256 over recursively key-sorted JSON",
+  "compact_index_evidence": {
+    "evidence_version": 1,
+    "evidence_hash": "0xcb0ff2cdcdefaf87a21ded57756dca789586ea65fc0e70836099ad43f65567eb",
+    "baseline_price_usd": 0.050268,
+    "baseline_observed_at": "2026-12-06T14:29:45.199Z",
+    "resolution_price_usd": 0.050292,
+    "resolution_observed_at": "2026-12-06T14:31:57.328Z",
+    "baseline_response_sha256": "0x63898411214af19e01743ce3146e6dadd8997e167a4597b205cfdc3b49151af3",
+    "resolution_response_sha256": "0xff298156dce099de6e5fddaaa3a7606e682f0d2395e2e4efeb42dd2522aa9a9d",
+    "computed_outcome": "yes",
+    "canonicalization": "sha256 over recursively key-sorted JSON; full artifact committed in docs/evidence"
+  },
+  "winner_claims_detail": [
+    {
+      "participant": "0.0.11699784",
+      "position_id": "cca0621d-3a7a-4637-bcee-95be3ad58015",
+      "tx": "0.0.11699784@1796567517.421885442",
+      "payout_tinybar": "60000000"
+    }
+  ]
+}

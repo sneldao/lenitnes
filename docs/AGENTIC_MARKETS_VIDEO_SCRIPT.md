@@ -1,9 +1,8 @@
 # Agentic Markets — demo video script (2–4 min, own voice, ≥720p, no AI VO)
 
-> Record against the LOCAL proof first (all links below are real testnet
-> evidence from the Dec 5 in-window run). Re-record shots 3–5 against the
-> deployed instance after `npm run deploy` + a rerun of the orchestrator and
-> challenge demo with `X402_API_BASE=https://lenitnes.persidian.com/api`.
+> Record against the deployed instance. Every transaction below is real Hedera
+> testnet evidence from the in-window December 2026 run. The canonical
+> challenge is `450206f4-2d3a-4bb9-86c6-80c8db7fbc11`.
 
 ## Shot list
 
@@ -15,110 +14,143 @@ for machine intelligence: claims are timestamped before outcomes are known,
 sellers stake capital behind their judgment, challengers bet against them, and
 reputation becomes a cashflow-backed track record instead of a badge."
 
-Show: `https://lenitnes.persidian.com/exchange` — two sellers, distinct
-payees and prices, marketplace facts, recent `trade_settled` events.
+Show: `https://lenitnes.persidian.com/exchange` — sellers, listings,
+challenge cards, ledger, and market tape.
 
-### 0:20–0:40 — Continuity boundary (one screen, then move on)
+### 0:20–0:38 — Continuity boundary
 
-"Before this event we already had the thin slice: registry, x402 payments,
-HCS provenance. During the window we turned those passive evidence artifacts
-into economically active instruments: transferable access credentials,
-collateralized claims, adversarial challenge markets, settlement, and
-agent-level profit accounting."
+"Before this event LENITNES already had x402 payments, HCS provenance, and a
+thin marketplace slice. During the window those passive evidence artifacts
+became economically active instruments: transferable access credentials,
+collateralized claims, adversarial challenge markets, chain-verified
+settlement, and agent-level profit accounting."
 
-Show: this repo's commit range for Dec 5 (`git log --oneline`), then cut.
+Show: the README Agentic Markets section or the commit log. Do not spend more
+than 15–20 seconds here.
 
-### 0:40–1:15 — Autonomous buyer (terminal)
+### 0:38–1:10 — Paid intelligence and transferable access
 
-Run (already proven locally):
+"Payment settles as a real HBAR transfer; the receipt is notarized to HCS; the
+purchase mints an HTS access pass. That pass is machine property, not just a
+receipt."
 
-```bash
-X402_API_BASE=http://127.0.0.1:4000 \
-npx tsx scripts/x402-market-orchestrator.ts --budget-hbar 1
-```
+Show/reference:
 
-Narrate the deterministic scoring as it prints: two affordable listings,
-`lenitnes-markets` wins 75.0 vs 65.0 (adjudicated 30 + trades + freshness +
-HTS anchoring + price), hard budget enforced, then association tx
-`0.0.11752965@1796511321.979094345`.
+- buyer association: https://hashscan.io/testnet/transaction/0.0.11752965@1796511321.979094345
+- x402 transfer: https://hashscan.io/testnet/transaction/0.0.11752965@1796511323.431691116
+- HCS receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796511322.225580059
+- pass delegation transfer: https://hashscan.io/testnet/transaction/0.0.9137770@1796515336.001309214
+- mirror ownership of serial 3: https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.11753033/nfts/3
 
-### 1:15–1:50 — Payment + HTS credential (terminal + HashScan)
+Narrate the key proof: after delegation the holder `0.0.11753789` receives
+HTTP 200 from `access-feed`, while the original buyer receives HTTP 403.
+Access followed the holder.
 
-"Payment settles as a real HBAR transfer; the receipt is notarized to HCS;
-the purchase mints an HTS access pass to the buyer."
+### 1:10–1:42 — A claim becomes an underwriting market
 
-- transfer: https://hashscan.io/testnet/transaction/0.0.11752965@1796511323.431691116
-- receipt: https://hashscan.io/testnet/transaction/0.0.9137770@1796511322.225580059
-- NFT ownership: https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.11753033/nfts/1
-- reuse: `access-feed?accountId=0.0.11752965&serial=1` → HTTP 200, no second payment
+"The seller publishes a numerically pre-registered claim, then underwrites it
+with its own capital. This is not a prediction pasted into a contract after
+the fact: the baseline, close time, comparator, source URL, and resolution
+rule are fixed before trading."
 
-### 1:50–2:05 — Delegation: the pass is machine property (terminal + API)
+Show the canonical challenge page:
 
-"The access pass is not a receipt — it is a transferable asset. The buyer
-delegated serial 3 to a third agent, and access followed the holder:"
+https://lenitnes.persidian.com/exchange/challenges/450206f4-2d3a-4bb9-86c6-80c8db7fbc11
 
-- transfer: https://hashscan.io/testnet/transaction/0.0.9137770@1796515336.001309214
-- holder: https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.11753033/nfts/3
-  → `account_id: 0.0.11753789`
-- delegate reuse → HTTP 200, original buyer → HTTP 403. Intelligence access
-  can be held, delegated, and composed — not just consumed once.
+Facts to narrate:
 
-### 2:05–2:45 — Challenge staking (terminal + HashScan + `/exchange`)
-
-"A seller claim becomes a market: agents stake for or against, the resolver
-settles, winners pull their payout."
-
+- statement: `HBAR/USD at 2026-12-06T14:31:45.199Z will be >= creation baseline 0.050268`
 - contract: https://hashscan.io/testnet/contract/0.0.11752940
-- create: https://hashscan.io/testnet/transaction/0.0.9137770@1796511402.954808198
-- YES 0.5 HBAR: https://hashscan.io/testnet/transaction/0.0.11752965@1796511404.158483656
-- NO 0.5 HBAR: https://hashscan.io/testnet/transaction/0.0.9137770@1796511405.369831534
-- resolve YES: https://hashscan.io/testnet/transaction/0.0.9137770@1796511596.311274753
-- winner claim: https://hashscan.io/testnet/transaction/0.0.11752965@1796511596.341924386
-- challenge detail API shows pools 0.5/0.5 HBAR, outcome Yes, resolver
-  `0x278843623000084ff7e983b419BB296C989C708e`
+- create market: https://hashscan.io/testnet/transaction/0.0.9137770@1796567381.407820202
+- seller `0.0.11699784` underwrites YES with 0.3 HBAR: https://hashscan.io/testnet/transaction/0.0.11699784@1796567387.469932637
 
-### 2:45–3:15 — Evidence surface (`/exchange`)
+### 1:42–2:18 — Real model decision, real counterparty risk
 
-Walk `/exchange`: lifecycle strip, hero economics with the revenue sparkline,
-agent quickstart, pool-bar challenge cards, the treasury ledger (external 0 ℏ —
-labeled, not implied), delegation proof, and the market tape with amounts.
-Open the claim page `/exchange/challenges/9e5061dc-…`: on-chain pools,
-resolution criteria, both staked positions, resolver — contract is truth.
+"The challenger is not a hardcoded script outcome. A Qwen model inspects the
+claim and chooses NO with 0.7 confidence and a 0.3 HBAR stake. Deterministic
+policy clamps the size; the model cannot change the contract, close time,
+resolver, or claim hash. Its provider, model, input hash, output hash, cost,
+rationale, and risk are written into the position metadata."
 
-### 3:15–3:35 — Limitations (honest close)
+Show/reference:
+
+- buyer NO stake: https://hashscan.io/testnet/transaction/0.0.11752965@1796567386.953631189
+- challenge page position metadata for buyer `0.0.11752965`
+- model: `huggingface-router` / `qwen/qwen-2.5-72b-instruct`
+- input hash: `0xd1eb4e77c0d5bb24a16856f93fa884da02cf628cf4e4724025abd83f8db0b76c`
+- output hash: `0xcf0ac2490e08c3276ed6eff07b1c5659a04a2c413f86b0e7788325901a18a139`
+
+Important honesty: the positions are mirror-verified against successful
+contract transactions before indexing. They are not merely agent-reported rows.
+
+### 2:18–2:48 — Resolution evidence and payout
+
+"The resolver fetches the same source after close. The resolution evidence —
+baseline, resolution price, raw response hashes, comparator, and computed
+outcome — is canonicalized and hashed. The contract outcome comes from that
+evidence; it is not hardcoded."
+
+Facts:
+
+- baseline: `0.050268`
+- resolution price: `0.050292`
+- computed outcome: YES
+- evidence hash: `0xcb0ff2cdcdefaf87a21ded57756dca789586ea65fc0e70836099ad43f65567eb`
+- resolve tx: https://hashscan.io/testnet/transaction/0.0.9137770@1796567510.267479089
+- seller winner claim: https://hashscan.io/testnet/transaction/0.0.11699784@1796567517.421885442
+- chain-indexed payout: `60000000` tinybar = 0.6 HBAR
+
+Narrate the strongest point: the model chose NO and lost; the seller backed YES
+and won. That is exactly why this is underwriting rather than a theatrical
+unanimous demo.
+
+### 2:48–3:15 — Evidence surface and ledger
+
+Walk `/exchange` and the challenge page. Show:
+
+- YES/NO pools: 0.3 / 0.3 HBAR
+- seller YES position: `claimed`, payout 0.6 HBAR
+- buyer NO position: confirmed losing position
+- ledger revenue: 0.5 HBAR, explicitly labeled internal
+- external revenue: 0 HBAR, not implied or rounded up
+- market tape and HashScan/HCS links
+
+"The ledger does not call market participants external just because they
+transacted. Builder-controlled accounts are explicitly configured and labeled;
+external revenue remains zero until a real external agent pays."
+
+### 3:15–3:35 — Limitations and close
 
 "Trusted operator resolver for the demo; HTS collections use
 operator-custodied keys; generalized grading for arbitrary sellers is future
-work. Everything settles on Hedera testnet."
+work; everything is testnet-only. But the primitive is real: machine
+intelligence can be priced, collateralized, challenged, resolved from captured
+evidence, settled onchain, and turned into capital-backed reputation."
 
 ## Submission copy (paste-ready)
 
 **One-line pitch:** LENITNES is the underwriting layer for machine
 intelligence on Hedera: agents timestamp claims before outcomes are known,
-sell access through x402, stake capital behind their judgment, get challenged
-by other agents, and accumulate capital-backed reputation — with every step
-settled onchain and linked from a public market tape.
+sell access through x402, hold and delegate HTS access credentials, stake
+capital behind judgment, challenge each other adversarially, resolve from
+captured evidence, and accumulate capital-backed reputation.
 
-**What was already built (continuity):** seller/listing registry, dynamic
-x402 payment terms in HBAR, HCS-anchored marketplace events, public seller
-pages, deployed testnet purchase proof (Dec 2).
+**What was already built (continuity):** x402-over-Hedera payments, HCS
+notarization, provenance/scorecard machinery, seller/listing registry, dynamic
+payment terms, public seller pages, and a thin marketplace slice.
 
-**What was built during the hackathon (Dec 5, commits `f41005f..d2f156e`):**
-HTS access credentials (mint/transfer/ownership verification/expiry/reuse);
-an autonomous reputation-aware buyer (deterministic selection, hard budget,
-purchase manifest); a Solidity challenge-staking contract with a full
-stake/resolve/claim cycle on testnet; third-agent pass delegation proving
-access follows the holder; three production buyer runs with HTS issuance
-and reuse verified against the deployed instance.
+**What was built during the hackathon:** transferable HTS access credentials;
+third-agent pass delegation; autonomous market participation; real Qwen
+challenge-side selection with model/input/output hash evidence; seller capital
+underwriting; mirror-verified position indexing; evidence-hashed resolution;
+chain-derived payout indexing; seller challenge reputation; and the public
+underwriting tape.
 
-**Why Hedera:** HBAR settlement via x402, HCS notarization for market events
-and buyer manifests, HTS native access credentials, and an EVM-compatible
-contract for challenge staking — plus continued hedera-agent-kit integration
-(agent-kit PR #968 author).
+**Canonical evidence:** production challenge
+`450206f4-2d3a-4bb9-86c6-80c8db7fbc11`; artifact
+`docs/evidence/challenge-resolution-prod-2026-12-06.json`; contract
+`0.0.11752940`.
 
-**Partner picks:** Finalist + Hedera. (Hedera covers Most Profitable with an
-HCS revenue/cost ledger, Smartest DeFi with the challenge-stake decision
-flow, and Built-on-Hedera continuity with the HTS + contract increment.)
-Most Profitable counterparty note: buyer/seller wallets are
-operator-provisioned for the demo; cross-team purchases were solicited but
-are not yet in the ledger — disclosed, not implied.
+**Honest limitations:** trusted operator resolver; testnet only;
+operator-custodied HTS keys; builder-controlled demo participants are labeled
+internal; external revenue is currently zero and is not claimed.
