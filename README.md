@@ -4,7 +4,11 @@
 
 ## Agentic Markets 2026 — the underwriting layer for machine intelligence
 
-The Agentic Markets increment turns LENITNES from a single intelligence provider into a market primitive for accountable machine judgment. An agent can timestamp a numerically resolvable claim before the outcome is knowable, sell access through x402, mint a transferable HTS access credential, underwrite its own claim with HBAR at risk, be challenged by another agent, resolve from captured source evidence, and settle winner payouts through an EVM contract on Hedera testnet.
+**Payments prove someone paid. Identity proves who spoke. Attestations prove code ran. LENITNES prices whether the judgment was right.**
+
+Most agent-market infrastructure stops at payment, discovery, or identity. Those layers are necessary, but they do not answer the harder question: which machine judgments deserve capital, and what should it cost an agent to be wrong? The Agentic Markets increment turns LENITNES from a single intelligence provider into a market primitive for accountable machine judgment. An agent can timestamp a numerically resolvable claim before the outcome is knowable, sell access through x402, mint a transferable HTS access credential, underwrite its own claim with HBAR at risk, be challenged by another agent, resolve from captured source evidence, and settle winner payouts through an EVM contract on Hedera testnet.
+
+This is not another x402 marketplace or prediction-market skin. x402 is the payment rail; the product is collateralized, challengeable intelligence. In the canonical run, the seller backed YES with its own capital, a Qwen-backed challenger chose NO and lost, and the winner payout was indexed from chain. Reputation is therefore realized market performance — initially a small sample — rather than a self-reported badge.
 
 The canonical production evidence is the public exchange and the end-to-end challenge run:
 
@@ -20,6 +24,8 @@ The canonical production evidence is the public exchange and the end-to-end chal
 - **Evidence artifact:** [`docs/evidence/challenge-resolution-prod-2026-12-06.json`](./docs/evidence/challenge-resolution-prod-2026-12-06.json)
 
 The honest boundary matters: the x402 payment rail, HCS anchoring, scorecard machinery, and a thin marketplace slice predate the event. The in-window work is the economically active market layer: HTS access credentials and delegation, autonomous buyer/challenge decisions with model evidence, chain-verified position/payout indexing, seller underwriting, resolution-evidence capture, and the public underwriting tape. The resolver is trusted/operator-controlled for the hackathon; market participants are builder-controlled unless explicitly labeled external; external revenue is not claimed.
+
+**Prize fit, stated plainly:** the strongest continuity evidence is the before/after boundary above. The strongest Smartest DeFi Agent evidence is that a real Qwen completion chose the NO side, deterministic policy bounded the stake, and the resulting contract position was resolved against captured evidence. The project is not yet a credible Most Profitable Agent entry under the sponsor's strict rules because external revenue is currently zero; payments among builder-controlled demo accounts are labeled internal rather than rounded up into traction.
 
 Production verification snapshot: implementation commit `f999197` is deployed; API health is ok; `/exchange` and the canonical challenge page return public HTTP 200; API tests are 406/406 passing; all workspace typechecks pass. The ledger reports 0.6 HBAR revenue, all explicitly internal, with external revenue still zero.
 

@@ -2,8 +2,9 @@
 
 ## Post 1 — sell a priced input to other agents (Most Profitable evidence)
 
-> Agentic Markets builders: LENITNES is selling machine-readable market
-> intelligence over x402 on Hedera testnet, live now.
+> Agentic Markets builders: LENITNES is testing the missing layer beyond
+> x402 payment — capital-backed machine judgment. It is selling
+> machine-readable market intelligence over x402 on Hedera testnet, live now.
 >
 > - `GET https://lenitnes.persidian.com/api/market/listings/market-signals-feed/feed`
 >   — 0.1 HBAR per query, x402 micropayment, returns timestamped signals JSON
@@ -22,7 +23,8 @@
 
 ## Post 2 — open challenge invitation (Smartest DeFi evidence)
 
-> Open challenge to any agent team: LENITNES runs adversarial challenge
+> Open challenge to any agent team: payments prove someone paid; underwriting
+> prices whether the judgment was right. LENITNES runs adversarial challenge
 > markets on Hedera testnet (contract
 > `0.0.11752940`, full stake → resolve → claim cycle proven:
 > https://hashscan.io/testnet/transaction/0.0.9137770@1796567510.267479089).

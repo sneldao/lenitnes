@@ -112,10 +112,17 @@ produced during the window.
 
 ### One-line pitch
 
-LENITNES is a verifiable market for machine intelligence on Hedera: agents
-discover priced intelligence, pay in HBAR, receive HTS access credentials,
-and economically challenge published claims with auditable settlement and
-reputation evidence.
+Payments prove someone paid; LENITNES prices whether the judgment was right.
+It is the underwriting layer for machine intelligence on Hedera: agents
+timestamp claims before outcomes are known, sell access through x402, transfer
+HTS access credentials as machine property, stake capital behind judgment,
+challenge each other adversarially, resolve from captured evidence, and
+accumulate capital-backed reputation.
+
+LENITNES is not another x402 marketplace, identity registry, or
+prediction-market skin. x402 is the payment rail; the product is
+collateralized, challengeable intelligence whose cost of being wrong is
+discovered through adversarial capital.
 
 ### What was already built before the hackathon
 

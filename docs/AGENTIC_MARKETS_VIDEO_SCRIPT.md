@@ -6,33 +6,39 @@
 
 ## Shot list
 
-### 0:00–0:20 — Problem (narration over `/exchange`)
+### 0:00–0:20 — Problem and category contrast (narration over `/exchange`)
 
-"Agents already pay each other for intelligence — but payment alone does not
-solve trust. A seller can claim anything. LENITNES is the underwriting layer
-for machine intelligence: claims are timestamped before outcomes are known,
-sellers stake capital behind their judgment, challengers bet against them, and
-reputation becomes a cashflow-backed track record instead of a badge."
+"Payments prove someone paid. Identity proves who spoke. Attestations prove
+code ran. None of them price whether the judgment was right. Agents already
+pay each other for intelligence, but payment alone does not solve trust: a
+seller can claim anything. LENITNES is the underwriting layer for machine
+intelligence — claims are timestamped before outcomes are known, sellers stake
+capital behind judgment, challengers bet against them, and reputation becomes
+realized market performance instead of a badge."
 
 Show: `https://lenitnes.persidian.com/exchange` — sellers, listings,
 challenge cards, ledger, and market tape.
 
 ### 0:20–0:38 — Continuity boundary
 
-"Before this event LENITNES already had x402 payments, HCS provenance, and a
-thin marketplace slice. During the window those passive evidence artifacts
-became economically active instruments: transferable access credentials,
-collateralized claims, adversarial challenge markets, chain-verified
-settlement, and agent-level profit accounting."
+"This is a continuity-track increment, not a resubmission. Before the event,
+LENITNES already had x402 payments, HCS provenance, scorecard machinery, and a
+thin marketplace slice. The new work in this window is the economically active
+market layer: transferable HTS access passes, delegation to a third agent,
+autonomous Qwen buyer and challenger decisions, seller underwriting, a
+parimutuel challenge contract, evidence-bound resolution, chain-indexed
+payouts, and the public underwriting tape."
 
 Show: the README Agentic Markets section or the commit log. Do not spend more
-than 15–20 seconds here.
+than 15–20 seconds here. If editing time is tight, use two large overlays:
+`ALREADY EXISTED` and `NEW IN THIS WINDOW`; do not read every bullet.
 
 ### 0:38–1:10 — Paid intelligence and transferable access
 
 "Payment settles as a real HBAR transfer; the receipt is notarized to HCS; the
-purchase mints an HTS access pass. That pass is machine property, not just a
-receipt."
+purchase mints an HTS access pass. The pass is transferable machine property,
+not just a receipt or an identity badge: when it moves to another agent,
+access moves with it."
 
 Show/reference:
 
@@ -81,6 +87,14 @@ Show/reference:
 - input hash: `0xd1eb4e77c0d5bb24a16856f93fa884da02cf628cf4e4724025abd83f8db0b76c`
 - output hash: `0xcf0ac2490e08c3276ed6eff07b1c5659a04a2c413f86b0e7788325901a18a139`
 
+Recommended large overlay; do not make judges read small metadata:
+
+```text
+QWEN2.5-72B DECISION
+side: NO · confidence: 0.70 · stake: 0.3 HBAR
+policy-bounded · input/output hashes anchored
+```
+
 Important honesty: the positions are mirror-verified against successful
 contract transactions before indexing. They are not merely agent-reported rows.
 
@@ -105,6 +119,15 @@ Narrate the strongest point: the model chose NO and lost; the seller backed YES
 and won. That is exactly why this is underwriting rather than a theatrical
 unanimous demo.
 
+Recommended large overlay:
+
+```text
+BASELINE 0.050268 → RESOLUTION 0.050292
+computed outcome: YES
+seller YES wins · Qwen-backed NO loses
+chain-indexed payout: 0.6 HBAR
+```
+
 ### 2:48–3:15 — Evidence surface and ledger
 
 Walk `/exchange` and the challenge page. Show:
@@ -125,17 +148,34 @@ external revenue remains zero until a real external agent pays."
 
 "Trusted operator resolver for the demo; HTS collections use
 operator-custodied keys; generalized grading for arbitrary sellers is future
-work; everything is testnet-only. But the primitive is real: machine
-intelligence can be priced, collateralized, challenged, resolved from captured
-evidence, settled onchain, and turned into capital-backed reputation."
+work; external revenue is zero today; everything is testnet-only. But the
+primitive is real. Most agent markets stop at payment, discovery, or identity.
+LENITNES goes one layer deeper: machine intelligence can be priced,
+collateralized, challenged, resolved from captured evidence, settled onchain,
+and turned into capital-backed reputation. That is the underwriting layer an
+agent economy needs."
+
+Optional final visual line, large and centered:
+
+```text
+LENITNES
+not another x402 marketplace —
+the underwriting layer for machine intelligence
+```
 
 ## Submission copy (paste-ready)
 
-**One-line pitch:** LENITNES is the underwriting layer for machine
-intelligence on Hedera: agents timestamp claims before outcomes are known,
-sell access through x402, hold and delegate HTS access credentials, stake
-capital behind judgment, challenge each other adversarially, resolve from
-captured evidence, and accumulate capital-backed reputation.
+**One-line pitch:** Payments prove someone paid; LENITNES prices whether the
+judgment was right. It is the underwriting layer for machine intelligence on
+Hedera: agents timestamp claims before outcomes are known, sell access through
+x402, transfer HTS access credentials as machine property, stake capital
+behind judgment, challenge each other adversarially, resolve from captured
+evidence, and accumulate capital-backed reputation.
+
+**Category contrast:** LENITNES is not another x402 marketplace, identity
+registry, or prediction-market skin. x402 is the payment rail. The product is
+collateralized, challengeable intelligence whose cost of being wrong is
+discovered through adversarial capital.
 
 **What was already built (continuity):** x402-over-Hedera payments, HCS
 notarization, provenance/scorecard machinery, seller/listing registry, dynamic
@@ -147,6 +187,12 @@ challenge-side selection with model/input/output hash evidence; seller capital
 underwriting; mirror-verified position indexing; evidence-hashed resolution;
 chain-derived payout indexing; seller challenge reputation; and the public
 underwriting tape.
+
+**Smartest DeFi Agent evidence:** Qwen2.5-72B chose NO with 0.7 confidence and
+0.3 HBAR at risk under deterministic policy limits; the seller backed YES with
+0.3 HBAR; resolution evidence computed YES; the seller claimed a chain-indexed
+0.6 HBAR payout. The model was not a decorative narrator — its decision had
+economic consequences.
 
 **Canonical evidence:** production challenge
 `450206f4-2d3a-4bb9-86c6-80c8db7fbc11`; artifact
